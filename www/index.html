@@ -158,6 +158,16 @@ textarea.in{min-height:84px;resize:vertical}
   <p class="hint" id="us">Check if a newer version is available.</p>
   <button class="btn ghost" id="uchk">Check for updates</button>
   <button class="btn ghost" id="unow" hidden>Download and install update</button>
+  <label>Cloud sync (login)</label>
+  <div id="cl-out">
+    <input class="in" id="cu" placeholder="Supabase project URL">
+    <input class="in" id="ck" type="password" placeholder="Supabase anon key" style="margin-top:8px">
+    <input class="in" id="ce" type="email" placeholder="Email" style="margin-top:8px">
+    <input class="in" id="cp" type="password" placeholder="Password (6+ characters)" style="margin-top:8px">
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="csu" style="flex:1;width:auto;margin:0">Sign up</button><button class="btn ghost" id="cli" style="flex:1;width:auto;margin:0">Log in</button></div>
+  </div>
+  <div id="cl-in" hidden><p class="hint" id="cwho"></p><button class="btn ghost" id="csy">Sync now</button><button class="btn ghost" id="clo">Log out</button></div>
+  <p class="hint" id="cst">Use your own free Supabase project to keep tasks the same on all your phones.</p>
   <label>Backup</label>
   <button class="btn ghost" id="bk" style="margin-top:0">Share / copy backup</button>
   <textarea class="in" id="rs" placeholder="Paste backup text here to restore" style="margin-top:10px"></textarea>
@@ -212,7 +222,8 @@ var DF=[{id:'work',n:'Work',e:'💼'},{id:'personal',n:'Personal',e:'🏠'},{id:
 var EM=['💼','🏠','💪','📚','🛒','💰','✈️','🎯','❤️','🧠'];
 var S={tasks:[],days:{},theme:'',folders:null},f='today',fd='all',edit=null,pp=2,tf='',subs=[],ef=null,fe=EM[0],lastDel=null,tt,rp='',rm='',UP=null,sq=0,REPO='hd6066/karya',BUILD=/*BUILD*/0;
 try{var r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
-function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}sched()}
+function persist(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function save(){persist();sched();syncSoon()}
 function iso(d){return d.toLocaleDateString('en-CA')}
 function today(){return iso(new Date())}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -407,6 +418,46 @@ $('#sf').onchange=function(){var fi=this.files[0];this.value='';if(!fi)return;$(
 $('#scl').onclick=function(e){var k=e.target.closest('[data-sk]');if(!k)return;var i=+k.dataset.sk;sc[i].on=!sc[i].on;k.parentNode.classList.toggle('done',sc[i].on)};
 $('#scl').oninput=function(e){var i=e.target.dataset.st;if(i!=null)sc[+i].t=e.target.value};
 $('#scadd').onclick=function(){var n=0;sc.forEach(function(x,i){var v=x.t.trim();if(!x.on||!v)return;S.tasks.push({id:Date.now()+i,t:v,due:x.due,time:x.due?x.time:'',pri:x.pri,fd:scfd,done:false,sub:[],rep:'',rem:'',n:'',files:[]});n++});f='open';fd='all';save();closeSheet();render();toast(n+(n===1?' task added':' tasks added'),0)};
+function cl(){try{return JSON.parse(localStorage.getItem('karya-cl')||'null')||{}}catch(e){return {}}}
+function clSet(o){try{localStorage.setItem('karya-cl',JSON.stringify(o))}catch(e){}}
+function setCS(t){$('#cst').textContent=t}
+function hs(o){var s=JSON.stringify(o),h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
+var syncing=0,pend=0,stm;
+function syncSoon(){clearTimeout(stm);if(cl().at)stm=setTimeout(function(){sync()},3000)}
+function stamp(){var first=!S.m,m=S.m=S.m||{},now=first?0:Date.now(),seen={};
+ [['t',S.tasks],['f',S.folders]].forEach(function(p){p[1].forEach(function(x){var k=p[0]+x.id,h=hs(x);seen[k]=1;if(!m[k]||m[k].h!==h||m[k].d)m[k]={u:now,h:h,d:0}})});
+ Object.keys(m).forEach(function(k){if(!seen[k]&&!m[k].d)m[k]={u:Date.now(),h:'',d:1}})}
+function buildDoc(){var it={},ix={t:{},f:{}};S.tasks.forEach(function(x){ix.t[x.id]=x});S.folders.forEach(function(x){ix.f[x.id]=x});
+ Object.keys(S.m).forEach(function(k){var e=S.m[k],o={u:e.u,d:e.d};if(!e.d)o.v=ix[k[0]][k.slice(1)];if(e.d||o.v)it[k]=o});
+ return{items:it,days:S.days,log:S.log||[],focus:S.focus||{}}}
+function mergeIn(R){var m=S.m;Object.keys(R.items||{}).forEach(function(k){var r=R.items[k],l=m[k];if(l&&r.u<=l.u)return;var id=k.slice(1),arr=k[0]==='t'?'tasks':'folders';
+  S[arr]=S[arr].filter(function(x){return String(x.id)!==id});
+  if(r.d)m[k]={u:r.u,h:'',d:1};else{S[arr].push(r.v);m[k]={u:r.u,h:hs(r.v),d:0}}});
+ Object.keys(R.days||{}).forEach(function(d){S.days[d]=Math.max(S.days[d]||0,R.days[d])});
+ var seen={};S.log=(S.log||[]).concat(R.log||[]).filter(function(x){var k=x.id+':'+x.at;if(seen[k])return false;return seen[k]=1}).sort(function(a,b){return a.at-b.at});
+ S.focus=S.focus||{};Object.keys(R.focus||{}).forEach(function(d){S.focus[d]=Math.max(S.focus[d]||0,R.focus[d])})}
+function api(path,opt,c){c=c||cl();opt=opt||{};opt.headers=Object.assign({apikey:c.key,'Content-Type':'application/json'},opt.headers||{});return fetch(c.url+path,opt)}
+function authed(path,opt){var c=cl();opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+c.at},opt.headers||{});
+ return api(path,opt,c).then(function(r){if(r.status!==401)return r;
+  return api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:c.rt})},c).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){c.at=j.access_token;c.rt=j.refresh_token;clSet(c);opt.headers.Authorization='Bearer '+c.at;return api(path,opt,c)})})}
+function sync(){var c=cl();if(!c.at)return;if(syncing){pend=1;return}syncing=1;stamp();setCS('Syncing\u2026');
+ authed('/rest/v1/karya_state?select=data&user_id=eq.'+c.uid).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(rows){
+  if(rows[0]&&rows[0].data)mergeIn(rows[0].data);stamp();persist();sched();
+  return authed('/rest/v1/karya_state',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:c.uid,data:buildDoc(),updated_at:new Date().toISOString()})})}).then(function(r){if(!r.ok)throw 0;syncing=0;setCS('Synced at '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}));render();if(pend){pend=0;syncSoon()}}).catch(function(){syncing=0;setCS('Could not sync. It will retry when you are online.')})}
+function cuUI(){var c=cl(),on=!!c.at;$('#cl-out').hidden=on;$('#cl-in').hidden=!on;$('#cwho').textContent=on?'Signed in as '+c.email:'';if(!on){$('#cu').value=c.url||'';$('#ck').value=c.key||''}}
+function authIn(up){var u=$('#cu').value.trim().replace(/\/+$/,''),k=$('#ck').value.trim(),e=$('#ce').value.trim(),p=$('#cp').value;
+ if(u.indexOf('https://')!==0||!k||!e||p.length<6){setCS('Fill the URL, key, email and a password of 6 or more characters.');return}
+ setCS('Please wait\u2026');clSet({url:u,key:k});
+ api(up?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:e,password:p})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw{msg:j.msg||j.error_description||j.message};return j})}).then(function(j){
+  if(!j.access_token){setCS('Account created. Confirm the email we sent, then tap Log in.');return}
+  clSet({url:u,key:k,at:j.access_token,rt:j.refresh_token,uid:j.user.id,email:e});$('#cp').value='';cuUI();sync()}).catch(function(x){setCS((x&&x.msg)||'Could not connect. Check the URL and your internet.')})}
+$('#csu').onclick=function(){authIn(1)};$('#cli').onclick=function(){authIn(0)};
+$('#csy').onclick=sync;
+$('#clo').onclick=function(){var c=cl();clSet({url:c.url,key:c.key});cuUI();setCS('Logged out. Your tasks stay on this phone.')};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
+window.addEventListener('online',function(){sync()});
+setInterval(function(){if(!document.hidden)sync()},120000);
+cuUI();sync();
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
