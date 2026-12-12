@@ -95,6 +95,11 @@ textarea.in{min-height:84px;resize:vertical}
 .rr{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rd{font-size:12px;letter-spacing:.06em;color:var(--mute);margin:14px 0 2px;font-weight:600;text-transform:uppercase}
 #pvsheet{min-height:70%;max-height:95%}
+.hab{display:flex;align-items:center;gap:12px;background:var(--surf);border-radius:18px;padding:12px 14px;box-shadow:var(--sh);margin-bottom:8px;cursor:pointer}
+.hab .chk.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.hn{flex:1;min-width:0}.hn b{font-weight:600}
+.dots{display:flex;gap:4px;margin-top:6px}.dots i{width:14px;height:6px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--acc)}
+.hs{font-weight:600;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -110,6 +115,8 @@ textarea.in{min-height:84px;resize:vertical}
     <div><h2 id="hl">Add your first task</h2><p id="hp"></p><span class="streak" id="st"></span></div>
   </section>
   <div class="wk" id="wk"></div>
+  <div class="lbl">Habits<button id="hadd" style="float:right;color:var(--acc);font-weight:700;font-size:14px;text-transform:none;letter-spacing:0">＋ Add</button></div>
+  <div id="hl2"></div>
   <div class="lbl">Folders</div>
   <div class="chips" id="fchips"></div>
   <div class="lbl">Show</div>
@@ -212,6 +219,12 @@ textarea.in{min-height:84px;resize:vertical}
   <div id="pvc"></div>
   <button class="btn ghost" id="pvx">Close PDF</button>
 </div>
+<div class="sheet" id="hsheet" role="dialog" aria-modal="true" aria-labelledby="hh">
+  <h3 id="hh">New habit</h3>
+  <input class="in" id="hn2" placeholder="Habit name, e.g. Read 20 pages" maxlength="40">
+  <label>Icon</label><div class="seg" id="hem"></div>
+  <div class="row"><button class="btn del" id="hdel" hidden>Delete</button><button class="btn" id="hsave">Save habit</button></div>
+</div>
 <div class="sheet" id="aisheet" role="dialog" aria-modal="true" aria-labelledby="aih">
   <h3 id="aih">AI planner</h3>
   <p class="hint">Tell me what you want to get done. Example: kal subah 5 se 8 Maths ki taiyari, shaam ko 30 min revision</p>
@@ -241,6 +254,7 @@ function iso(d){return d.toLocaleDateString('en-CA')}
 function today(){return iso(new Date())}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 if(!S.folders){S.folders=DF.slice();S.tasks.forEach(function(t){t.fd=String(t.cat||'personal').toLowerCase()})}
+S.habits=S.habits||[];
 S.tasks.forEach(function(t){t.sub=t.sub||[]});
 if(!S.tasks.length&&!S.seeded){S.seeded=1;var t0=today();S.tasks=[
 {id:1,t:'Plan the week ahead',pri:3,due:t0,time:'',fd:'work',done:false,sub:[{t:'Review calendar',d:false},{t:'Pick top 3 goals',d:false}]},
@@ -283,7 +297,7 @@ function render(){
  $('#list').innerHTML=L.length?L.map(function(t){var dl=dueLabel(t),od=!t.done&&t.due&&t.due<d,x=fo(t.fd),sd=t.sub.filter(function(z){return z.d}).length;
   return '<div class="task p'+t.pri+(t.done?' done':'')+'" data-id="'+t.id+'"><button class="chk" data-c="1" aria-label="Toggle done">✓</button><div><div class="tt">'+esc(t.t)+'</div><div class="meta">'+(x?'<span>'+x.e+' '+esc(x.n)+'</span>':'')+(dl?'<span class="'+(od?'od':'')+'">'+(od?'Overdue · ':'')+dl+'</span>':'')+(t.sub.length?'<span>☑ '+sd+'/'+t.sub.length+'</span>':'')+(t.rep?'<span>🔁 '+t.rep+'</span>':'')+(t.rem!==''&&t.rem!=null?'<span>⏰</span>':'')+(t.n?'<span>📝</span>':'')+(t.files&&t.files.length?'<span>📎 '+t.files.length+'</span>':'')+'</div></div></div>'}).join('')
   :'<div class="empty"><b>'+(f==='done'?'Nothing completed yet':f==='today'?'Today is clear':'Nothing here')+'</b>'+(f==='done'?'Finished tasks will show up here.':'Tap + to add a task.')+'</div>';
- $('#clr').hidden=!(f==='done'&&cnt.done);wkRender();
+ $('#clr').hidden=!(f==='done'&&cnt.done);wkRender();hRender();
 }
 $('#fchips').onclick=function(e){var x=e.target.closest('[data-ef]');if(x){openFolder(fo(x.dataset.ef));return}var b=e.target.closest('[data-fd]');if(!b)return;if(b.dataset.fd==='+')openFolder(null);else{fd=b.dataset.fd;render()}};
 $('#chips').onclick=function(e){var b=e.target.closest('[data-f]');if(b){f=b.dataset.f;render()}};
@@ -307,7 +321,7 @@ function openSheet(t){edit=t||null;pp=t?t.pri:2;rp=t?(t.rep||''):'';rm=t&&t.rem!
  seg($('#rem'),[['','Off'],['0','At time'],['10','10 min'],['60','1 hour'],['1440','1 day']],rm,function(v){rm=v;askPerm()});
  renderSubs();show('#sheet');setTimeout(function(){if(!t)$('#ti').focus()},300)}
 function show(s){$(s).classList.add('on');$('#scrim').classList.add('on')}
-function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#scrim').classList.remove('on')}
+function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#hsheet').classList.remove('on');$('#scrim').classList.remove('on')}
 $('#add').onclick=function(){openSheet()};$('#scrim').onclick=closeSheet;
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();if(e.key==='Enter'){if(e.target.id==='ti')$('#save').click();if(e.target.id==='sn')addSub();if(e.target.id==='fn')$('#fsave').click()}});
 $('#save').onclick=function(){var v=$('#ti').value.trim();if(!v){$('#ti').focus();return}
@@ -346,7 +360,7 @@ function doUpdate(){if(!UP)return;var B=PL('Browser');if(B)B.open({url:UP.url});
 $('#gear').onclick=function(){$('#ver').textContent=isNative()?'Version: build '+BUILD:'Web preview. Updates and notifications work in the installed Android app.';show('#ssheet')};
 $('#uchk').onclick=function(){checkUpdate(true)};$('#unow').onclick=doUpdate;$('#ubn').onclick=doUpdate;
 $('#np').onclick=function(){if(!PL('LocalNotifications')){$('#ns').textContent='Available in the installed Android app.';return}askPerm(true)};
-$('#bk').onclick=function(){var j=JSON.stringify({karya:1,tasks:S.tasks,folders:S.folders,days:S.days,log:S.log||[]}),Sh=PL('Share');
+$('#bk').onclick=function(){var j=JSON.stringify({karya:1,tasks:S.tasks,folders:S.folders,days:S.days,log:S.log||[],habits:S.habits||[]}),Sh=PL('Share');
  if(Sh&&isNative())Sh.share({title:'Karya backup',text:j}).catch(function(){});
  else if(navigator.clipboard)navigator.clipboard.writeText(j).then(function(){$('#bs').textContent='Backup copied. Paste it somewhere safe.'},function(){$('#bs').textContent='Could not copy.'});
  else $('#bs').textContent='Not supported here.'};
@@ -355,7 +369,7 @@ $('#rb').onclick=function(){var v=$('#rs').value.trim(),j;if(!v){$('#bs').textCo
  try{j=JSON.parse(v)}catch(e){}
  if(!j||!Array.isArray(j.tasks)||!Array.isArray(j.folders)){$('#bs').textContent='This is not a valid Karya backup.';return}
  if(!rc){rc=1;$('#rb').textContent='Tap again to replace current data';return}
- rc=0;$('#rb').textContent='Restore from backup';S.tasks=j.tasks;S.folders=j.folders;S.days=j.days||{};S.log=j.log||[];S.seeded=1;S.tasks.forEach(function(t){t.sub=t.sub||[]});save();render();closeSheet();toast('Backup restored',0)};
+ rc=0;$('#rb').textContent='Restore from backup';S.tasks=j.tasks;S.folders=j.folders;S.days=j.days||{};S.log=j.log||[];S.habits=Array.isArray(j.habits)?j.habits:(S.habits||[]);S.seeded=1;S.tasks.forEach(function(t){t.sub=t.sub||[]});save();render();closeSheet();toast('Backup restored',0)};
 function smart(o){var s=' '+o.t+' ',m,rx=function(r){m=s.match(r);if(m)s=s.replace(r,' ');return m},D=new Date();
  if(rx(/\s(today|aaj)\s/i))o.due=iso(D);
  if(rx(/\s(tomorrow|tmrw|kal)\s/i)){D.setDate(D.getDate()+1);o.due=iso(D)}
@@ -438,12 +452,12 @@ function hs(o){var s=JSON.stringify(o),h=5381;for(var i=0;i<s.length;i++)h=((h<<
 var syncing=0,pend=0,stm;
 function syncSoon(){clearTimeout(stm);if(cl().at)stm=setTimeout(function(){sync()},3000)}
 function stamp(){var first=!S.m,m=S.m=S.m||{},now=first?0:Date.now(),seen={};
- [['t',S.tasks],['f',S.folders]].forEach(function(p){p[1].forEach(function(x){var k=p[0]+x.id,h=hs(x);seen[k]=1;if(!m[k]||m[k].h!==h||m[k].d)m[k]={u:now,h:h,d:0}})});
+ [['t',S.tasks],['f',S.folders],['h',S.habits]].forEach(function(p){p[1].forEach(function(x){var k=p[0]+x.id,h=hs(x);seen[k]=1;if(!m[k]||m[k].h!==h||m[k].d)m[k]={u:now,h:h,d:0}})});
  Object.keys(m).forEach(function(k){if(!seen[k]&&!m[k].d)m[k]={u:Date.now(),h:'',d:1}})}
-function buildDoc(){var it={},ix={t:{},f:{}};S.tasks.forEach(function(x){ix.t[x.id]=x});S.folders.forEach(function(x){ix.f[x.id]=x});
+function buildDoc(){var it={},ix={t:{},f:{},h:{}};S.habits.forEach(function(x){ix.h[x.id]=x});S.tasks.forEach(function(x){ix.t[x.id]=x});S.folders.forEach(function(x){ix.f[x.id]=x});
  Object.keys(S.m).forEach(function(k){var e=S.m[k],o={u:e.u,d:e.d};if(!e.d)o.v=ix[k[0]][k.slice(1)];if(e.d||o.v)it[k]=o});
  return{items:it,days:S.days,log:S.log||[],focus:S.focus||{}}}
-function mergeIn(R){var m=S.m;Object.keys(R.items||{}).forEach(function(k){var r=R.items[k],l=m[k];if(l&&r.u<=l.u)return;var id=k.slice(1),arr=k[0]==='t'?'tasks':'folders';
+function mergeIn(R){var m=S.m;Object.keys(R.items||{}).forEach(function(k){var r=R.items[k],l=m[k];if(l&&r.u<=l.u)return;var id=k.slice(1),arr={t:'tasks',f:'folders',h:'habits'}[k[0]];
   S[arr]=S[arr].filter(function(x){return String(x.id)!==id});
   if(r.d)m[k]={u:r.u,h:'',d:1};else{S[arr].push(r.v);m[k]={u:r.u,h:hs(r.v),d:0}}});
  Object.keys(R.days||{}).forEach(function(d){S.days[d]=Math.max(S.days[d]||0,R.days[d])});
@@ -511,6 +525,16 @@ $('#aigo').onclick=function(){var q=$('#ait').value.trim();if(!q){$('#ait').focu
 $('#aisub').onclick=function(){var v=$('#ti').value.trim(),b=$('#aisub');if(!v){$('#ti').focus();return}if(!gkey()){toast('Add your Gemini key in Settings first',0);return}
  b.disabled=true;b.textContent='Thinking\u2026';
  readList(null,0,'Break this task into 3 to 6 small, concrete steps. Task: "'+v+'". Use the same language as the task. Return only JSON like {"tasks":[{"t":"step"}]}').then(function(a){a.slice(0,8).forEach(function(x){if(x&&x.t)subs.push({t:String(x.t).slice(0,80),d:false})});renderSubs()}).catch(function(e){toast((e&&e.msg)||'Could not get suggestions',0)}).then(function(){b.disabled=false;b.textContent='\u2728 Suggest subtasks'})};
+var he=null,hem='💧',HE=['💧','📖','🏃','🧘','😴','🥗','✍️','🎯','💊','🙏'];
+function hstreak(h){var n=0,d=new Date();if(!h.days[iso(d)])d.setDate(d.getDate()-1);while(h.days[iso(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function hRender(){var t=today();$('#hl2').innerHTML=S.habits.length?S.habits.map(function(h){var dots='';for(var i=6;i>=0;i--){var x=new Date();x.setDate(x.getDate()-i);dots+='<i class="'+(h.days[iso(x)]?'on':'')+'"></i>'}var s=hstreak(h);
+ return '<div class="hab" data-h="'+h.id+'"><button class="chk'+(h.days[t]?' on':'')+'" data-hc="1" aria-label="Done today">✓</button><div class="hn"><b>'+h.e+' '+esc(h.n)+'</b><div class="dots">'+dots+'</div></div><span class="hs">'+(s?'🔥 '+s:'')+'</span></div>'}).join(''):'<p class="hint">Build a daily habit. Tap Add to start.</p>'}
+function openHabit(h){he=h||null;hem=h?h.e:HE[0];$('#hh').textContent=h?'Edit habit':'New habit';$('#hn2').value=h?h.n:'';$('#hdel').hidden=!h;seg($('#hem'),HE.map(function(e){return[e,e]}),hem,function(v){hem=v});show('#hsheet');setTimeout(function(){if(!h)$('#hn2').focus()},300)}
+$('#hadd').onclick=function(){openHabit()};
+$('#hl2').onclick=function(e){var r=e.target.closest('[data-h]');if(!r)return;var h=S.habits.filter(function(x){return String(x.id)===r.dataset.h})[0];if(!h)return;
+ if(e.target.closest('[data-hc]')){var t=today();if(h.days[t])delete h.days[t];else h.days[t]=1;save();render();if(navigator.vibrate)try{navigator.vibrate(12)}catch(x){}}else openHabit(h)};
+$('#hsave').onclick=function(){var n=$('#hn2').value.trim();if(!n){$('#hn2').focus();return}if(he){he.n=n;he.e=hem}else S.habits.push({id:Date.now(),n:n,e:hem,days:{}});save();closeSheet();render()};
+$('#hdel').onclick=function(){S.habits=S.habits.filter(function(x){return x!==he});save();closeSheet();render();toast('Habit deleted',0)};
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
