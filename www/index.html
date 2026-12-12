@@ -227,7 +227,7 @@ var DF=[{id:'work',n:'Work',e:'💼'},{id:'personal',n:'Personal',e:'🏠'},{id:
 var EM=['💼','🏠','💪','📚','🛒','💰','✈️','🎯','❤️','🧠'];
 var S={tasks:[],days:{},theme:'',folders:null},f='today',fd='all',edit=null,pp=2,tf='',subs=[],ef=null,fe=EM[0],lastDel=null,tt,rp='',rm='',UP=null,sq=0,REPO='hd6066/karya',BUILD=/*BUILD*/0;
 try{var r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
-function persist(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function persist(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}wdg()}
 function save(){persist();sched();syncSoon()}
 function iso(d){return d.toLocaleDateString('en-CA')}
 function today(){return iso(new Date())}
@@ -489,6 +489,11 @@ $('#cim').onclick=function(){var u='';try{u=localStorage.getItem('karya-ics')||'
   if(!out.length){setCal('No new events in the next 30 days.');return}
   setCal('Events from the next 30 days can be added as tasks.');closeSheet();show('#scsheet');showScan(out);$('#scs').textContent=out.length+' calendar events found. Untick the ones you do not need.'
  }).catch(function(){setCal('Could not read the link. Check it and your internet.')})};
+function wdg(){var P=PL('Preferences');if(!P||!isNative())return;var d=today(),L=S.tasks.filter(function(t){return !t.done&&t.due&&t.due<=d}).sort(function(a,b){return b.pri-a.pri||(a.due+(a.time||'')).localeCompare(b.due+(b.time||''))}),
+ txt=L.length?L.slice(0,6).map(function(t){return (t.due<d?'\u26a0 ':'\u2022 ')+t.t+(t.time&&t.due===d?'  '+fmtT(t.time):'')}).join('\n')+(L.length>6?'\n+'+(L.length-6)+' more':''):'All clear for today';
+ P.set({key:'karya_widget',value:txt}).catch(function(){})}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)wdg()});
+wdg();
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
