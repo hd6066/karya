@@ -102,7 +102,7 @@ textarea.in{min-height:84px;resize:vertical}
 <main class="app">
   <div class="top">
     <div><h1 id="hi">Hello</h1><div class="date" id="dt"></div></div>
-    <div class="acts"><button class="icon" id="scan" aria-label="Scan list from photo">📷</button><button class="icon" id="rec" aria-label="Record">📜</button><button class="icon" id="gear" aria-label="Settings">⚙</button><button class="icon" id="theme" aria-label="Switch theme">◐</button></div>
+    <div class="acts"><button class="icon" id="ai" aria-label="AI planner">✨</button><button class="icon" id="scan" aria-label="Scan list from photo">📷</button><button class="icon" id="rec" aria-label="Record">📜</button><button class="icon" id="gear" aria-label="Settings">⚙</button><button class="icon" id="theme" aria-label="Switch theme">◐</button></div>
   </div>
   <div class="ub" id="ub" hidden><span id="ubt"></span><button id="ubn">Update</button></div>
   <section class="hero">
@@ -133,6 +133,7 @@ textarea.in{min-height:84px;resize:vertical}
   <label>Subtasks</label>
   <div id="sl"></div>
   <div class="addsub"><input class="in" id="sn" placeholder="Add a subtask" maxlength="80"><button id="sa">Add</button></div>
+  <button class="btn ghost" id="aisub" style="margin-top:8px">✨ Suggest subtasks</button>
   <label>Notes</label><textarea class="in" id="nt" placeholder="Details, links, ideas" maxlength="500"></textarea>
   <label>PDF files</label><div id="pl"></div>
   <input type="file" id="pf" accept="application/pdf" hidden>
@@ -210,6 +211,13 @@ textarea.in{min-height:84px;resize:vertical}
   <p class="hint" id="pvs"></p>
   <div id="pvc"></div>
   <button class="btn ghost" id="pvx">Close PDF</button>
+</div>
+<div class="sheet" id="aisheet" role="dialog" aria-modal="true" aria-labelledby="aih">
+  <h3 id="aih">AI planner</h3>
+  <p class="hint">Tell me what you want to get done. Example: kal subah 5 se 8 Maths ki taiyari, shaam ko 30 min revision</p>
+  <textarea class="in" id="ait" placeholder="Type here, or use your keyboard microphone" maxlength="600" style="margin-top:10px"></textarea>
+  <p class="hint" id="ais"></p>
+  <div class="row"><button class="btn" id="aigo">Make my plan</button></div>
 </div>
 <input type="file" id="sf" accept="image/*" hidden>
 <div class="sheet" id="scsheet" role="dialog" aria-modal="true" aria-labelledby="sct">
@@ -299,7 +307,7 @@ function openSheet(t){edit=t||null;pp=t?t.pri:2;rp=t?(t.rep||''):'';rm=t&&t.rem!
  seg($('#rem'),[['','Off'],['0','At time'],['10','10 min'],['60','1 hour'],['1440','1 day']],rm,function(v){rm=v;askPerm()});
  renderSubs();show('#sheet');setTimeout(function(){if(!t)$('#ti').focus()},300)}
 function show(s){$(s).classList.add('on');$('#scrim').classList.add('on')}
-function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#scrim').classList.remove('on')}
+function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#scrim').classList.remove('on')}
 $('#add').onclick=function(){openSheet()};$('#scrim').onclick=closeSheet;
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();if(e.key==='Enter'){if(e.target.id==='ti')$('#save').click();if(e.target.id==='sn')addSub();if(e.target.id==='fn')$('#fsave').click()}});
 $('#save').onclick=function(){var v=$('#ti').value.trim();if(!v){$('#ti').focus();return}
@@ -404,9 +412,9 @@ function gkey(){try{return localStorage.getItem('karya-gk')||''}catch(e){return 
 $('#gks').onclick=function(){var v=$('#gk').value.trim();try{localStorage.setItem('karya-gk',v)}catch(e){}$('#gk').value='';$('#gst').textContent=v?'Key saved on this phone. Now tap the camera icon.':'Key removed.'};
 $('#scan').onclick=function(){if(!gkey()){$('#gst').textContent='Paste your key here first, then tap the camera icon again.';show('#ssheet');return}$('#sf').click()};
 function shrink(fi){return new Promise(function(ok,no){var u=URL.createObjectURL(fi),im=new Image();im.onload=function(){var r=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};im.onerror=no;im.src=u})}
-function readList(b,i){i=i||0;var P='This is a photo of a handwritten or printed to-do list, in Hindi, English or both. Extract every task as a separate item, keeping the original language. Ignore decorations and page titles. If an item clearly has a date or time, give due as YYYY-MM-DD and time as HH:MM (24 hour); today is '+today()+'. Use pri 3 if marked urgent or important, else 2. Return only JSON like {"tasks":[{"t":"text","due":"","time":"","pri":2}]}';
- return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMS[i]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gkey()},body:JSON.stringify({contents:[{parts:[{text:P},{inline_data:{mime_type:'image/jpeg',data:b}}]}],generationConfig:{responseMimeType:'application/json'}})}).then(function(r){
-  if(r.status===404&&i<GMS.length-1)return readList(b,i+1);
+function readList(b,i,PP){i=i||0;var P=PP||'This is a photo of a handwritten or printed to-do list, in Hindi, English or both. Extract every task as a separate item, keeping the original language. Ignore decorations and page titles. If an item clearly has a date or time, give due as YYYY-MM-DD and time as HH:MM (24 hour); today is '+today()+'. Use pri 3 if marked urgent or important, else 2. Return only JSON like {"tasks":[{"t":"text","due":"","time":"","pri":2}]}';
+ return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMS[i]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gkey()},body:JSON.stringify({contents:[{parts:b?[{text:P},{inline_data:{mime_type:'image/jpeg',data:b}}]:[{text:P}]}],generationConfig:{responseMimeType:'application/json'}})}).then(function(r){
+  if(r.status===404&&i<GMS.length-1)return readList(b,i+1,PP);
   if(r.status===400||r.status===403)throw{msg:'The key was not accepted. Please check it in Settings.'};
   if(r.status===429)throw{msg:'Free limit reached. Try again in a minute.'};
   if(!r.ok)throw 0;
@@ -494,6 +502,15 @@ function wdg(){var P=PL('Preferences');if(!P||!isNative())return;var d=today(),L
  P.set({key:'karya_widget',value:txt}).catch(function(){})}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)wdg()});
 wdg();
+$('#ai').onclick=function(){if(!gkey()){$('#gst').textContent='Paste your Gemini key here first, then tap the sparkle icon again.';show('#ssheet');return}$('#ait').value='';$('#ais').textContent='';show('#aisheet')};
+$('#aigo').onclick=function(){var q=$('#ait').value.trim();if(!q){$('#ait').focus();return}
+ var op=S.tasks.filter(function(t){return !t.done}).slice(0,15).map(function(t){return t.t+(t.due?' ('+t.due+')':'')}).join('; '),n=new Date(),
+ P='You are a planning assistant inside a to-do app. Now: '+today()+' '+n.toLocaleDateString('en-US',{weekday:'long'})+' '+('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2)+'. The user writes in Hindi, English or Hinglish. Request: "'+q+'". Existing open tasks, do not repeat them: '+(op||'none')+'. Turn the request into at most 12 practical tasks. Split big goals into small steps and give a sensible date and time for each when the request implies one. Keep titles short, in the same language as the request. due is YYYY-MM-DD or empty, time is HH:MM in 24 hour format or empty, pri is 3 if urgent or important, else 2. Return only JSON like {"tasks":[{"t":"text","due":"","time":"","pri":2}]}',
+ b=$('#aigo');b.disabled=true;$('#ais').textContent='Thinking\u2026';
+ readList(null,0,P).then(function(a){b.disabled=false;closeSheet();show('#scsheet');showScan(a);if(sc.length)$('#scs').textContent=sc.length+' tasks planned for you. Edit or untick, then add.'}).catch(function(e){b.disabled=false;$('#ais').textContent=(e&&e.msg)||'Could not make a plan. Check your internet and key.'})};
+$('#aisub').onclick=function(){var v=$('#ti').value.trim(),b=$('#aisub');if(!v){$('#ti').focus();return}if(!gkey()){toast('Add your Gemini key in Settings first',0);return}
+ b.disabled=true;b.textContent='Thinking\u2026';
+ readList(null,0,'Break this task into 3 to 6 small, concrete steps. Task: "'+v+'". Use the same language as the task. Return only JSON like {"tasks":[{"t":"step"}]}').then(function(a){a.slice(0,8).forEach(function(x){if(x&&x.t)subs.push({t:String(x.t).slice(0,80),d:false})});renderSubs()}).catch(function(e){toast((e&&e.msg)||'Could not get suggestions',0)}).then(function(){b.disabled=false;b.textContent='\u2728 Suggest subtasks'})};
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
