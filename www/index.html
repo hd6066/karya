@@ -176,6 +176,10 @@ textarea.in{min-height:84px;resize:vertical}
   <label>Reminders</label>
   <button class="btn ghost" id="np" style="margin-top:0">Allow notifications</button>
   <p class="hint" id="ns">Reminders show as phone notifications.</p>
+  <label>Google Calendar import</label>
+  <input class="in" id="ci" type="password" placeholder="Secret iCal link from Google Calendar">
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="cis" style="flex:1;width:auto;margin:0">Save link</button><button class="btn ghost" id="cim" style="flex:1;width:auto;margin:0">Import events</button></div>
+  <p class="hint" id="cal">Events from the next 30 days can be added as tasks. The link stays on this phone only.</p>
   <label>Scan list from photo</label>
   <input class="in" id="gk" type="password" placeholder="Paste Gemini API key">
   <button class="btn ghost" id="gks">Save key</button>
@@ -407,7 +411,7 @@ function readList(b,i){i=i||0;var P='This is a photo of a handwritten or printed
   if(r.status===429)throw{msg:'Free limit reached. Try again in a minute.'};
   if(!r.ok)throw 0;
   return r.json().then(function(j){var a=JSON.parse(j.candidates[0].content.parts[0].text.replace(/```json|```/g,'').trim()).tasks;if(!Array.isArray(a))throw 0;return a})})}
-function showScan(a){sc=a.filter(function(x){return x&&String(x.t||'').trim()}).slice(0,40).map(function(x){return{t:String(x.t).trim().slice(0,120),due:/^\d{4}-\d\d-\d\d$/.test(x.due)?x.due:'',time:/^\d\d:\d\d$/.test(x.time)?x.time:'',pri:+x.pri===3?3:2,on:true}});
+function showScan(a){sc=a.filter(function(x){return x&&String(x.t||'').trim()}).slice(0,40).map(function(x){return{t:String(x.t).trim().slice(0,120),due:/^\d{4}-\d\d-\d\d$/.test(x.due)?x.due:'',time:/^\d\d:\d\d$/.test(x.time)?x.time:'',pri:+x.pri===3?3:2,on:true,key:x.key}});
  if(!sc.length){$('#scs').textContent='No tasks found. Try a clearer photo in good light.';return}
  $('#scs').textContent=sc.length+' tasks found. Fix any mistakes and untick the ones you do not need.';
  $('#scl').innerHTML=sc.map(function(x,i){return '<div class="sub done"><button class="chk" data-sk="'+i+'" aria-label="Include this task">✓</button><input class="in" style="flex:1;min-width:0" data-st="'+i+'" value="'+esc(x.t)+'"></div>'}).join('');
@@ -418,7 +422,7 @@ $('#sf').onchange=function(){var fi=this.files[0];this.value='';if(!fi)return;$(
  shrink(fi).then(function(b){return readList(b)}).then(showScan).catch(function(e){$('#scs').textContent=(e&&e.msg)||'Could not read the photo. Check your internet and key.'})};
 $('#scl').onclick=function(e){var k=e.target.closest('[data-sk]');if(!k)return;var i=+k.dataset.sk;sc[i].on=!sc[i].on;k.parentNode.classList.toggle('done',sc[i].on)};
 $('#scl').oninput=function(e){var i=e.target.dataset.st;if(i!=null)sc[+i].t=e.target.value};
-$('#scadd').onclick=function(){var n=0;sc.forEach(function(x,i){var v=x.t.trim();if(!x.on||!v)return;S.tasks.push({id:Date.now()+i,t:v,due:x.due,time:x.due?x.time:'',pri:x.pri,fd:scfd,done:false,sub:[],rep:'',rem:'',n:'',files:[]});n++});f='open';fd='all';save();closeSheet();render();toast(n+(n===1?' task added':' tasks added'),0)};
+$('#scadd').onclick=function(){var n=0;sc.forEach(function(x,i){var v=x.t.trim();if(!x.on||!v)return;S.tasks.push({id:Date.now()+i,t:v,due:x.due,time:x.due?x.time:'',pri:x.pri,fd:scfd,done:false,sub:[],rep:'',rem:'',n:'',files:[]});if(x.key){S.cal=S.cal||{};S.cal[x.key]=1}n++});f='open';fd='all';save();closeSheet();render();toast(n+(n===1?' task added':' tasks added'),0)};
 function cl(){try{return JSON.parse(localStorage.getItem('karya-cl')||'null')||{}}catch(e){return {}}}
 function clSet(o){try{localStorage.setItem('karya-cl',JSON.stringify(o))}catch(e){}}
 function setCS(t){$('#cst').textContent=t}
@@ -469,6 +473,22 @@ $('#gear').addEventListener('click',bioUI);
 $('#bio').onclick=function(){var B=BA();if(!B)return;if(S.bio){S.bio=0;persist();bioUI();return}
  B.checkBiometry().then(function(r){if(!r.isAvailable){$('#ps').textContent='No fingerprint or face is set up on this phone. Add one in phone Settings first.';return}
   return B.authenticate({reason:'Turn on fingerprint unlock',cancelTitle:'Cancel'}).then(function(){S.bio=1;persist();bioUI();$('#ps').textContent='Fingerprint unlock is on. Your PIN still works.'})}).catch(function(){$('#ps').textContent='Could not turn on fingerprint.'})};
+function setCal(t){$('#cal').textContent=t}
+function icsParse(t){var ev=[],c=null;t.replace(/\r?\n[ \t]/g,'').split(/\r?\n/).forEach(function(l){if(l==='BEGIN:VEVENT')c={};else if(l==='END:VEVENT'){if(c)ev.push(c);c=null}else if(c){var i=l.indexOf(':');if(i<0)return;var k=l.slice(0,i).split(';')[0],v=l.slice(i+1);if(k==='SUMMARY'||k==='UID')c[k]=v;if(k==='DTSTART'){c.DT=v;c.Z=/Z$/.test(v);c.D=/^\d{8}$/.test(v)}}});return ev}
+function evWhen(e){var m=(e.DT||'').match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?/);if(!m)return null;var d;if(e.D)d=new Date(+m[1],m[2]-1,+m[3]);else if(e.Z)d=new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]));else d=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]);return{due:iso(d),time:e.D?'':('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2),at:d.getTime()}}
+$('#cis').onclick=function(){var v=$('#ci').value.trim();try{localStorage.setItem('karya-ics',v)}catch(e){}$('#ci').value='';setCal(v?'Link saved on this phone. Tap Import events.':'Link removed.')};
+$('#cim').onclick=function(){var u='';try{u=localStorage.getItem('karya-ics')||''}catch(e){}var H=PL('CapacitorHttp');
+ if(!u){setCal('Paste your calendar link and tap Save link first.');return}
+ if(!H||!isNative()){setCal('Calendar import works in the installed Android app.');return}
+ setCal('Reading your calendar\u2026');
+ H.get({url:u}).then(function(r){var t=typeof r.data==='string'?r.data:'';if(r.status!==200||t.indexOf('BEGIN:VCALENDAR')<0)throw 0;
+  var s0=new Date();s0.setHours(0,0,0,0);var end=s0.getTime()+30*864e5,done=S.cal||{},out=[];
+  icsParse(t).forEach(function(e){var w=evWhen(e);if(!w||w.at<s0.getTime()||w.at>end)return;var key=(e.UID||e.SUMMARY||'')+'|'+w.due;if(done[key])return;
+   out.push({t:String(e.SUMMARY||'Event').replace(/\\([,;])/g,'$1').replace(/\\n/gi,' ').slice(0,120),due:w.due,time:w.time,pri:2,key:key,at:w.at})});
+  out.sort(function(a,b){return a.at-b.at});out=out.slice(0,40);
+  if(!out.length){setCal('No new events in the next 30 days.');return}
+  setCal('Events from the next 30 days can be added as tasks.');closeSheet();show('#scsheet');showScan(out);$('#scs').textContent=out.length+' calendar events found. Untick the ones you do not need.'
+ }).catch(function(){setCal('Could not read the link. Check it and your internet.')})};
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
