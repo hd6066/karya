@@ -184,6 +184,7 @@ textarea.in{min-height:84px;resize:vertical}
   <input class="in" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN">
   <button class="btn ghost" id="pset">Set PIN</button>
   <button class="btn ghost" id="prem" hidden>Remove PIN</button>
+  <button class="btn ghost" id="bio" hidden>Use fingerprint to unlock</button>
   <p class="hint" id="ps">Forgot the PIN? You would have to reinstall, so take a backup first.</p>
   <p class="hint" id="ver"></p>
 </div>
@@ -194,7 +195,7 @@ textarea.in{min-height:84px;resize:vertical}
   <div class="seg" id="fdur" style="justify-content:center"></div>
   <div class="row"><button class="btn" id="fgo">Start</button><button class="btn del" id="frs">Reset</button></div>
 </div>
-<div class="lock" id="lock" hidden><h1>Karya</h1><p class="hint">Enter your PIN</p><input class="in" id="lpin" type="password" inputmode="numeric" maxlength="4" aria-label="PIN"><p class="hint" id="lerr"></p></div>
+<div class="lock" id="lock" hidden><h1>Karya</h1><p class="hint">Enter your PIN</p><input class="in" id="lpin" type="password" inputmode="numeric" maxlength="4" aria-label="PIN"><button class="btn ghost" id="lbio" hidden style="width:auto;padding:12px 22px">Use fingerprint</button><p class="hint" id="lerr"></p></div>
 <div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rth">
   <h3 id="rth">Record</h3>
   <p class="hint" id="rsum"></p>
@@ -357,12 +358,12 @@ function wkRender(){var d=new Date(),a=[],tot=0,fm=0,mx=1;
  for(var i=6;i>=0;i--){var x=new Date();x.setDate(d.getDate()-i);var k=iso(x),c=S.days[k]||0;a.push([x.toLocaleDateString('en-IN',{weekday:'narrow'}),c]);tot+=c;fm+=(S.focus&&S.focus[k])||0;if(c>mx)mx=c}
  $('#wk').innerHTML='<small>LAST 7 DAYS</small><b style="float:right;font-size:14px">'+tot+' done'+(fm?' · '+fm+' min focus':'')+'</b><div class="bars">'+a.map(function(z){return '<div><i style="height:'+Math.round(z[1]/mx*44)+'px"></i>'+z[0]+'</div>'}).join('')+'</div>'}
 function hp(p){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('karya'+p)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')})}
-function lockNow(){if(S.pin){$('#lock').hidden=false;$('#lpin').value='';$('#lerr').textContent='';setTimeout(function(){$('#lpin').focus()},100)}}
+function lockNow(p){if(S.pin){$('#lock').hidden=false;$('#lpin').value='';$('#lerr').textContent='';$('#lbio').hidden=!(S.bio&&BA());if(p&&S.bio&&BA())bioAsk();else if(!S.bio)setTimeout(function(){$('#lpin').focus()},100)}}
 function pinUI(){$('#prem').hidden=!S.pin;$('#pset').textContent=S.pin?'Change PIN':'Set PIN'}
 $('#lpin').oninput=function(){var v=this.value;if(v.length<4)return;hp(v).then(function(h){if(h===S.pin)$('#lock').hidden=true;else{$('#lerr').textContent='Wrong PIN';$('#lpin').value=''}})};
 document.addEventListener('visibilitychange',function(){if(document.hidden)lockNow()});
 $('#pset').onclick=function(){var v=$('#pn').value;if(!/^\d{4}$/.test(v)){$('#ps').textContent='Enter exactly 4 digits.';return}hp(v).then(function(h){S.pin=h;save();$('#pn').value='';pinUI();$('#ps').textContent='PIN set. The app locks when you leave it.'})};
-$('#prem').onclick=function(){delete S.pin;save();pinUI();$('#ps').textContent='PIN removed.'};
+$('#prem').onclick=function(){delete S.pin;delete S.bio;save();pinUI();bioUI();$('#ps').textContent='PIN removed.'};
 $('#gear').addEventListener('click',pinUI);
 var FT={end:0,run:0,dur:25,left:1500,task:'',iv:0};
 function fmt(s){return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
@@ -458,6 +459,16 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)sync
 window.addEventListener('online',function(){sync()});
 setInterval(function(){if(!document.hidden)sync()},120000);
 cuUI();sync();
+function BA(){return isNative()&&PL('BiometricAuth')}
+var bb=0;
+function bioAsk(){var B=BA();if(!B||bb)return;bb=1;B.authenticate({reason:'Unlock Karya',cancelTitle:'Use PIN',allowDeviceCredential:false,androidTitle:'Unlock Karya',androidSubtitle:'Use your fingerprint or face'}).then(function(){bb=0;$('#lock').hidden=true}).catch(function(){bb=0;$('#lerr').textContent='Use your PIN, or tap Use fingerprint.'})}
+$('#lbio').onclick=bioAsk;
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!$('#lock').hidden&&S.bio)bioAsk()});
+function bioUI(){var b=$('#bio');b.hidden=!(BA()&&S.pin);b.textContent=S.bio?'Fingerprint unlock: ON (tap to turn off)':'Use fingerprint to unlock'}
+$('#gear').addEventListener('click',bioUI);
+$('#bio').onclick=function(){var B=BA();if(!B)return;if(S.bio){S.bio=0;persist();bioUI();return}
+ B.checkBiometry().then(function(r){if(!r.isAvailable){$('#ps').textContent='No fingerprint or face is set up on this phone. Add one in phone Settings first.';return}
+  return B.authenticate({reason:'Turn on fingerprint unlock',cancelTitle:'Cancel'}).then(function(){S.bio=1;persist();bioUI();$('#ps').textContent='Fingerprint unlock is on. Your PIN still works.'})}).catch(function(){$('#ps').textContent='Could not turn on fingerprint.'})};
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
@@ -480,7 +491,7 @@ function logRem(t){var L=S.log||[];for(var i=L.length-1;i>=0;i--)if(L[i].id===t.
 $('#rec').onclick=function(){var L=(S.log||[]).slice().reverse(),h='',last='';$('#rsum').textContent=L.length?L.length+' tasks completed in total':'Completed tasks are recorded here, even after you clear them.';
  L.slice(0,300).forEach(function(x){var d=new Date(x.at),k=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});if(k!==last){h+='<div class="rd">'+k+'</div>';last=k}var f2=fo(x.fd);h+='<div class="rr"><span>'+esc(x.t)+(f2?' '+f2.e:'')+'</span><small style="color:var(--mute)">'+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})+'</small></div>'});
  $('#rl').innerHTML=h;show('#rsheet')};
-lockNow();pinUI();
+lockNow(1);pinUI();
 if(isNative()){var lc=+localStorage.getItem('karya-chk')||0;if(Date.now()-lc>43200000){try{localStorage.setItem('karya-chk',Date.now())}catch(e){}checkUpdate(false)}sched()}
 render();
 })();
