@@ -109,6 +109,47 @@ textarea.in{min-height:84px;resize:vertical}
 .kc .km{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:var(--mute)}
 .kc .km button{padding:2px 14px;font-size:16px;color:var(--acc);font-weight:700}
 .kc button:disabled{opacity:.25}
+.icon{width:38px;height:38px;font-size:17px}.acts{gap:8px}h1{font-size:25px}
+.tabs{position:fixed;left:max(18px,calc(50% - 262px));bottom:calc(26px + env(safe-area-inset-bottom,0px));display:flex;background:var(--ink);border-radius:20px;padding:5px;z-index:4;box-shadow:0 12px 28px -8px rgba(0,0,0,.45)}
+.tabs button{padding:10px 16px;border-radius:15px;color:var(--bg);opacity:.65;font-weight:600;font-size:14px}
+.tabs button.on{background:var(--bg);color:var(--ink);opacity:1}
+.dhero{background:var(--acc);background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 50%,#241b6b));color:var(--acc-ink);border-radius:28px;padding:20px;display:flex;gap:18px;align-items:center;box-shadow:var(--sh)}
+.dring{position:relative;width:112px;height:112px;flex:none}
+.dring svg{transform:rotate(-90deg);width:112px;height:112px}
+.dring circle{fill:none;stroke-width:10;stroke-linecap:round}
+.dring .r0{stroke:currentColor;opacity:.22}
+.dring .r1{stroke:currentColor;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.dsc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dsc b{font:800 34px/1 "Bricolage Grotesque",sans-serif}
+.dsc small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.dh2{flex:1;min-width:0}
+.dh2 h2{font:800 20px/1.2 "Bricolage Grotesque",sans-serif;margin:0 0 4px}
+.dh2 p{margin:0;font-size:13px;opacity:.85}
+.lv{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-top:12px}
+.lb{height:7px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:5px;overflow:hidden}
+.lb i{display:block;height:100%;background:currentColor;border-radius:4px}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.dc{background:var(--surf);border-radius:22px;padding:14px 16px;box-shadow:var(--sh);margin-top:12px}
+.dgrid .dc{margin-top:0}
+.dc h5{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.big{font:800 28px/1.1 "Bricolage Grotesque",sans-serif}
+.big small.s,.dc small.s{color:var(--mute);font-size:12px;font-family:Figtree,sans-serif;font-weight:400}
+.chipd{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;background:var(--bg);color:var(--ink)}
+.chipd.up{color:#2F855A}.chipd.dn{color:var(--hi)}
+.bars em{font-style:normal;font-size:11px;color:var(--ink);font-weight:600}
+.bars div:not(.td) i{opacity:.55}
+.hm{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin-top:10px}
+.hm u{aspect-ratio:1;border-radius:3px;background:var(--line);text-decoration:none}
+.dn2{display:flex;align-items:center;gap:16px;margin-top:6px}
+.dn2 svg{width:110px;height:110px;flex:none}
+.lgd{flex:1;min-width:0}
+.lg{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0}
+.lg i{width:10px;height:10px;border-radius:3px;flex:none}
+.lg span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc.p3 span{color:var(--hi);font-weight:600}
+.ins p{margin:6px 0;font-size:14px}
+.qa{display:flex;gap:8px;margin-top:12px}
+.qa button{flex:1;padding:12px 6px;border-radius:16px;background:var(--surf);box-shadow:var(--sh);font-weight:600;font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -116,8 +157,9 @@ textarea.in{min-height:84px;resize:vertical}
 <main class="app">
   <div class="top">
     <div><h1 id="hi">Hello</h1><div class="date" id="dt"></div></div>
-    <div class="acts"><button class="icon" id="ai" aria-label="AI planner">✨</button><button class="icon" id="scan" aria-label="Scan list from photo">📷</button><button class="icon" id="rec" aria-label="Record">📜</button><button class="icon" id="gear" aria-label="Settings">⚙</button><button class="icon" id="theme" aria-label="Switch theme">◐</button></div>
+    <div class="acts"><button class="icon" id="ai" aria-label="AI planner">✨</button><button class="icon" id="scan" aria-label="Scan list from photo">📷</button><button class="icon" id="rec" aria-label="Record" hidden>📜</button><button class="icon" id="gear" aria-label="Settings">⚙</button><button class="icon" id="theme" aria-label="Switch theme">◐</button></div>
   </div>
+  <div id="homev">
   <div class="ub" id="ub" hidden><span id="ubt"></span><button id="ubn">Update</button></div>
   <section class="hero">
     <div class="ring"><svg width="88" height="88" viewBox="0 0 88 88"><circle class="bg" cx="44" cy="44" r="38"/><circle class="fg" id="fg" cx="44" cy="44" r="38"/></svg><b id="pc">0%</b></div>
@@ -134,7 +176,10 @@ textarea.in{min-height:84px;resize:vertical}
   <div class="list" id="list"></div>
   <div class="board" id="board" hidden></div>
   <button class="clear" id="clr" hidden>Clear completed tasks</button>
+  </div>
+  <div id="dashv" hidden></div>
 </main>
+<nav class="tabs" id="tabs"><button class="on" data-tab="home">Tasks</button><button data-tab="dash">📊 Dashboard</button></nav>
 <button class="fab" id="add" aria-label="Add task">+</button>
 <div class="scrim" id="scrim"></div>
 
@@ -318,7 +363,7 @@ function render(){
  $('#list').innerHTML=L.length?L.map(function(t){var dl=dueLabel(t),od=!t.done&&t.due&&t.due<d,x=fo(t.fd),sd=t.sub.filter(function(z){return z.d}).length;
   return '<div class="task p'+t.pri+(t.done?' done':'')+'" data-id="'+t.id+'"><button class="chk" data-c="1" aria-label="Toggle done">✓</button><div><div class="tt">'+esc(t.t)+'</div><div class="meta">'+(x?'<span>'+x.e+' '+esc(x.n)+'</span>':'')+(dl?'<span class="'+(od?'od':'')+'">'+(od?'Overdue · ':'')+dl+'</span>':'')+(t.sub.length?'<span>☑ '+sd+'/'+t.sub.length+'</span>':'')+(t.rep?'<span>🔁 '+t.rep+'</span>':'')+(t.rem!==''&&t.rem!=null?'<span>⏰</span>':'')+(t.n?'<span>📝</span>':'')+(t.files&&t.files.length?'<span>📎 '+t.files.length+'</span>':'')+'</div></div></div>'}).join('')
   :'<div class="empty"><b>'+(f==='done'?'Nothing completed yet':f==='today'?'Today is clear':'Nothing here')+'</b>'+(f==='done'?'Finished tasks will show up here.':'Tap + to add a task.')+'</div>';
- $('#clr').hidden=!(f==='done'&&cnt.done);wkRender();hRender();$('#list').hidden=f==='board';$('#board').hidden=f!=='board';if(f==='board')boardRender(base,q);
+ $('#clr').hidden=!(f==='done'&&cnt.done);wkRender();hRender();$('#list').hidden=f==='board';$('#board').hidden=f!=='board';if(f==='board')boardRender(base,q);if(tab==='dash')dashRender();
 }
 $('#fchips').onclick=function(e){var x=e.target.closest('[data-ef]');if(x){openFolder(fo(x.dataset.ef));return}var b=e.target.closest('[data-fd]');if(!b)return;if(b.dataset.fd==='+')openFolder(null);else{fd=b.dataset.fd;render()}};
 $('#chips').onclick=function(e){var b=e.target.closest('[data-f]');if(b){f=b.dataset.f;render()}};
@@ -573,6 +618,47 @@ function applyTpl(x){openSheet({t:x.n,pri:x.pri,fd:x.fd,sub:x.sub.map(function(s
  edit=null;$('#del').hidden=true;$('#fcs').hidden=true;$('#sh').textContent='New task';$('#th').hidden=false;tplRender(null)}
 $('#tpl').onclick=function(e){var d=e.target.closest('[data-td]');if(d){S.tpl.splice(+d.dataset.td,1);persist();tplRender(null);return}var b=e.target.closest('[data-tp]');if(b)applyTpl(S.tpl[+b.dataset.tp])};
 $('#tsv').onclick=function(){var v=$('#ti').value.trim();if(!v){$('#ti').focus();return}S.tpl=S.tpl||[];S.tpl.push({n:v,pri:pp,fd:tf,rep:rp,nt:$('#nt').value.trim(),sub:subs.map(function(s){return s.t})});if(S.tpl.length>20)S.tpl.shift();persist();tplRender(edit);toast('Template saved',0)};
+var tab='home';
+function setTab(x){tab=x;$('#homev').hidden=x!=='home';$('#dashv').hidden=x!=='dash';Array.prototype.forEach.call($('#tabs').querySelectorAll('button'),function(b){b.classList.toggle('on',b.dataset.tab===x)});if(x==='dash')dashRender();window.scrollTo(0,0)}
+$('#tabs').onclick=function(e){var b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)};
+$('#dashv').onclick=function(e){var b=e.target.closest('[data-q]');if(b)$('#'+b.dataset.q).click()};
+function dScore(){var t=today(),dn=S.days[t]||0,due=S.tasks.filter(function(x){return !x.done&&x.due&&x.due<=t}).length,hh=S.habits.length,hd=S.habits.filter(function(h){return h.days[t]}).length,fm=(S.focus&&S.focus[t])||0,a=0,w=0;
+ if(dn+due>0){a+=dn/(dn+due)*50;w+=50}if(hh){a+=hd/hh*25;w+=25}if(S.focus&&Object.keys(S.focus).length){a+=Math.min(1,fm/60)*25;w+=25}
+ return{v:w?Math.round(a/w*100):0,dn:dn,due:due,hh:hh,hd:hd,fm:fm}}
+function dBars(a){var mx=1;a.forEach(function(z){if(z[1]>mx)mx=z[1]});return '<div class="bars">'+a.map(function(z){return '<div'+(z[2]?' class="td"':'')+'><em>'+z[1]+'</em><i style="height:'+Math.round(z[1]/mx*48)+'px"></i>'+z[0]+'</div>'}).join('')+'</div>'}
+function dTile(e,l,v,c){return '<div class="dc"><h5>'+e+' '+l+'</h5><div class="big"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div></div>'}
+function dashRender(){var t=today(),D=S.days,L=S.log||[],fc=S.focus||{},i,k,x,c,sc=dScore(),fm=0,hc=0;
+ Object.keys(fc).forEach(function(d){fm+=fc[d]});S.habits.forEach(function(q){hc+=Object.keys(q.days).length});
+ var xp=L.length*10+fm+hc*5,lv=Math.floor(Math.sqrt(xp/40))+1,lo=(lv-1)*(lv-1)*40,hi=lv*lv*40,pr=Math.round((xp-lo)/(hi-lo)*100);
+ var wk=[],fk=[],wt=0,pw=0,ft=0,nm;
+ for(i=6;i>=0;i--){x=new Date();x.setDate(x.getDate()-i);k=iso(x);c=D[k]||0;nm=x.toLocaleDateString('en-IN',{weekday:'short'}).slice(0,3);wk.push([nm,c,i===0]);fk.push([nm,fc[k]||0,i===0]);wt+=c;ft+=fc[k]||0}
+ for(i=13;i>=7;i--){x=new Date();x.setDate(x.getDate()-i);pw+=D[iso(x)]||0}
+ var dl=pw?Math.round((wt-pw)/pw*100):null,od=S.tasks.filter(function(y){return !y.done&&y.due&&y.due<t}).length;
+ var msg=sc.v>=80?'Outstanding day':sc.v>=50?'Good progress':sc.v>0?'Keep going':'Fresh start';
+ var h='<div class="dhero"><div class="dring"><svg viewBox="0 0 120 120"><circle class="r0" cx="60" cy="60" r="52"/><circle class="r1" cx="60" cy="60" r="52" style="stroke-dasharray:326.7;stroke-dashoffset:'+(326.7*(1-sc.v/100)).toFixed(1)+'"/></svg><div class="dsc"><b>'+sc.v+'</b><small>score</small></div></div><div class="dh2"><h2>'+msg+'</h2><p>'+sc.dn+' done today · '+sc.due+' still due</p><div class="lv"><span>Level '+lv+'</span><span>'+xp+' XP</span></div><div class="lb"><i style="width:'+pr+'%"></i></div></div></div>';
+ h+='<div class="dgrid">'+dTile('✅','Done today',sc.dn)+dTile('⏱','Focus today',sc.fm+' min')+dTile('🔥','Day streak',streak())+dTile('⚠️','Overdue',od,od?'var(--hi)':'')+'</div>';
+ h+='<div class="dc"><h5>This week'+(dl===null?'':'<span class="chipd '+(dl>=0?'up':'dn')+'">'+(dl>=0?'▲ ':'▼ ')+Math.abs(dl)+'%</span>')+'</h5><div class="big">'+wt+' <small class="s">tasks done</small></div>'+dBars(wk)+'</div>';
+ if(ft||Object.keys(fc).length)h+='<div class="dc"><h5>Focus minutes</h5><div class="big">'+ft+' <small class="s">min this week</small></div>'+dBars(fk)+'</div>';
+ if(S.habits.length){var bs=0;S.habits.forEach(function(q){bs=Math.max(bs,hstreak(q))});h+='<div class="dc"><h5>Habits today<span class="chipd">'+sc.hd+' / '+sc.hh+'</span></h5><div class="lb" style="background:var(--line)"><i style="width:'+Math.round(sc.hd/sc.hh*100)+'%;background:var(--acc)"></i></div><small class="s">Best current streak: '+bs+' day'+(bs===1?'':'s')+'</small></div>'}
+ var COL=['#0E7C86','#E9A23B','#E4572E','#6BA368','#7C5CFC','#D6336C','#3B82F6','#14B8A6'],seg=[],tt=0;
+ S.folders.forEach(function(f2,j){var n=S.tasks.filter(function(y){return !y.done&&y.fd===f2.id}).length;if(n){seg.push([f2.e+' '+f2.n,n,COL[j%8]]);tt+=n}});
+ var nn=S.tasks.filter(function(y){return !y.done&&!fo(y.fd)}).length;if(nn){seg.push(['Other',nn,'#8FA7AC']);tt+=nn}
+ if(tt){var cum=0,arcs=seg.map(function(s){var p=s[1]/tt*100,a='<circle cx="21" cy="21" r="15.9155" fill="none" stroke="'+s[2]+'" stroke-width="6" stroke-dasharray="'+p.toFixed(2)+' '+(100-p).toFixed(2)+'" stroke-dashoffset="'+(25-cum).toFixed(2)+'"/>';cum+=p;return a}).join('');
+  h+='<div class="dc"><h5>Open tasks by folder<span class="chipd">'+tt+'</span></h5><div class="dn2"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--line)" stroke-width="6"/>'+arcs+'</svg><div class="lgd">'+seg.map(function(s){return '<div class="lg"><i style="background:'+s[2]+'"></i><span>'+esc(s[0])+'</span><b>'+s[1]+'</b></div>'}).join('')+'</div></div></div>'}
+ var hm='',st=new Date();st.setDate(st.getDate()-83);for(i=0;i<st.getDay();i++)hm+='<u></u>';
+ for(i=0;i<84;i++){x=new Date(st);x.setDate(st.getDate()+i);c=D[iso(x)]||0;hm+='<u style="'+(c?'background:var(--acc);opacity:'+(.25+.75*Math.min(1,c/4)).toFixed(2):'')+'" title="'+iso(x)+': '+c+'"></u>'}
+ h+='<div class="dc"><h5>Last 12 weeks</h5><div class="hm">'+hm+'</div></div>';
+ var up=S.tasks.filter(function(y){return !y.done&&y.due&&y.due>=t}).sort(function(a,b){return (a.due+(a.time||'')).localeCompare(b.due+(b.time||''))}).slice(0,5);
+ h+='<div class="dc"><h5>Coming up</h5>'+(up.length?up.map(function(y){return '<div class="rr uc p'+y.pri+'"><span>'+esc(y.t)+'</span><small style="color:var(--mute)">'+esc(dueLabel(y))+'</small></div>'}).join(''):'<small class="s">No upcoming deadlines.</small>')+'</div>';
+ var wd=[0,0,0,0,0,0,0],n56=0,DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],ins=[];
+ for(i=0;i<56;i++){x=new Date();x.setDate(x.getDate()-i);c=D[iso(x)]||0;wd[x.getDay()]+=c;n56+=c}
+ var mxw=Math.max.apply(null,wd);if(mxw>0)ins.push('Your most productive day is <b>'+DN[wd.indexOf(mxw)]+'</b>.');
+ ins.push('You finish about <b>'+(n56/56).toFixed(1)+'</b> tasks a day on average.');
+ if(dl!==null)ins.push('This week is <b>'+(dl>=0?'up ':'down ')+Math.abs(dl)+'%</b> compared with last week.');
+ if(od)ins.push('<b>'+od+'</b> overdue task'+(od>1?'s':'')+' need your attention.');
+ h+='<div class="dc ins"><h5>Insights</h5>'+ins.map(function(s){return '<p>'+s+'</p>'}).join('')+'</div>';
+ h+='<div class="qa"><button data-q="ai">✨ AI plan</button><button data-q="scan">📷 Scan list</button><button data-q="rec">📜 Record</button></div>';
+ $('#dashv').innerHTML=h}
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
