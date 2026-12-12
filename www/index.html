@@ -148,6 +148,7 @@ textarea.in{min-height:84px;resize:vertical}
 .lg span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uc.p3 span{color:var(--hi);font-weight:600}
 .ins p{margin:6px 0;font-size:14px}
+.gr{margin-top:10px}.gt{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}.chipd[data-g]{cursor:pointer}
 .qa{display:flex;gap:8px;margin-top:12px}
 .qa button{flex:1;padding:12px 6px;border-radius:16px;background:var(--surf);box-shadow:var(--sh);font-weight:600;font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -278,6 +279,12 @@ textarea.in{min-height:84px;resize:vertical}
   <div id="pvc"></div>
   <button class="btn ghost" id="pvx">Close PDF</button>
 </div>
+<div class="sheet" id="gsheet" role="dialog" aria-modal="true" aria-labelledby="gh">
+  <h3 id="gh">Goals</h3>
+  <label>Tasks to finish each week</label><input class="in" id="gw" type="number" min="0" max="500" inputmode="numeric" placeholder="e.g. 20">
+  <label>Focus minutes each day</label><input class="in" id="gf" type="number" min="0" max="600" inputmode="numeric" placeholder="e.g. 60">
+  <div class="row"><button class="btn" id="gsave">Save goals</button></div>
+</div>
 <div class="sheet" id="bsheet" role="dialog" aria-modal="true" aria-labelledby="bh">
   <h3 id="bh">Recycle bin</h3>
   <p class="hint" id="bsum"></p>
@@ -387,7 +394,7 @@ function openSheet(t){edit=t||null;pp=t?t.pri:2;rp=t?(t.rep||''):'';rm=t&&t.rem!
  seg($('#rem'),[['','Off'],['0','At time'],['10','10 min'],['60','1 hour'],['1440','1 day']],rm,function(v){rm=v;askPerm()});
  renderSubs();show('#sheet');setTimeout(function(){if(!t)$('#ti').focus()},300)}
 function show(s){$(s).classList.add('on');$('#scrim').classList.add('on')}
-function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#hsheet').classList.remove('on');$('#bsheet').classList.remove('on');$('#scrim').classList.remove('on')}
+function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#hsheet').classList.remove('on');$('#bsheet').classList.remove('on');$('#gsheet').classList.remove('on');$('#scrim').classList.remove('on')}
 $('#add').onclick=function(){openSheet()};$('#scrim').onclick=closeSheet;
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();if(e.key==='Enter'){if(e.target.id==='ti')$('#save').click();if(e.target.id==='sn')addSub();if(e.target.id==='fn')$('#fsave').click()}});
 $('#save').onclick=function(){var v=$('#ti').value.trim();if(!v){$('#ti').focus();return}
@@ -427,7 +434,7 @@ function doUpdate(){if(!UP)return;var B=PL('Browser');if(B)B.open({url:UP.url});
 $('#gear').onclick=function(){$('#ver').textContent=isNative()?'Version: build '+BUILD:'Web preview. Updates and notifications work in the installed Android app.';show('#ssheet')};
 $('#uchk').onclick=function(){checkUpdate(true)};$('#unow').onclick=doUpdate;$('#ubn').onclick=doUpdate;
 $('#np').onclick=function(){if(!PL('LocalNotifications')){$('#ns').textContent='Available in the installed Android app.';return}askPerm(true)};
-$('#bk').onclick=function(){var j=JSON.stringify({karya:1,tasks:S.tasks,folders:S.folders,days:S.days,log:S.log||[],habits:S.habits||[]}),Sh=PL('Share');
+$('#bk').onclick=function(){var j=JSON.stringify({karya:1,tasks:S.tasks,folders:S.folders,days:S.days,log:S.log||[],habits:S.habits||[],goals:S.goals||null}),Sh=PL('Share');
  if(Sh&&isNative())Sh.share({title:'Karya backup',text:j}).catch(function(){});
  else if(navigator.clipboard)navigator.clipboard.writeText(j).then(function(){$('#bs').textContent='Backup copied. Paste it somewhere safe.'},function(){$('#bs').textContent='Could not copy.'});
  else $('#bs').textContent='Not supported here.'};
@@ -436,7 +443,7 @@ $('#rb').onclick=function(){var v=$('#rs').value.trim(),j;if(!v){$('#bs').textCo
  try{j=JSON.parse(v)}catch(e){}
  if(!j||!Array.isArray(j.tasks)||!Array.isArray(j.folders)){$('#bs').textContent='This is not a valid Karya backup.';return}
  if(!rc){rc=1;$('#rb').textContent='Tap again to replace current data';return}
- rc=0;$('#rb').textContent='Restore from backup';S.tasks=j.tasks;S.folders=j.folders;S.days=j.days||{};S.log=j.log||[];S.habits=Array.isArray(j.habits)?j.habits:(S.habits||[]);S.seeded=1;S.tasks.forEach(function(t){t.sub=t.sub||[]});save();render();closeSheet();toast('Backup restored',0)};
+ rc=0;$('#rb').textContent='Restore from backup';S.tasks=j.tasks;S.folders=j.folders;S.days=j.days||{};S.log=j.log||[];S.habits=Array.isArray(j.habits)?j.habits:(S.habits||[]);if(j.goals)S.goals=j.goals;S.seeded=1;S.tasks.forEach(function(t){t.sub=t.sub||[]});save();render();closeSheet();toast('Backup restored',0)};
 function smart(o){var s=' '+o.t+' ',m,rx=function(r){m=s.match(r);if(m)s=s.replace(r,' ');return m},D=new Date();
  if(rx(/\s(today|aaj)\s/i))o.due=iso(D);
  if(rx(/\s(tomorrow|tmrw|kal)\s/i)){D.setDate(D.getDate()+1);o.due=iso(D)}
@@ -474,12 +481,12 @@ function accUI(){seg($('#ac'),Object.keys(AC).map(function(k){return[k,'<span st
 $('#theme').addEventListener('click',function(){setTimeout(applyAcc,0)});
 try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyAcc)}catch(e){}
 ['toLocaleDateString','toLocaleTimeString'].forEach(function(m){var o=Date.prototype[m];Date.prototype[m]=function(l,x){return o.call(this,l==='en-IN'&&S.lang==='hi'?'hi-IN':l,x)}});
-var HI={'Good morning':'सुप्रभात','Good afternoon':'नमस्कार','Good evening':'शुभ संध्या','Folders':'फ़ोल्डर','Show':'दिखाएँ','Today':'आज','Tomorrow':'कल','Overdue':'देर','Upcoming':'आने वाले','All open':'सभी बाकी','Done':'पूरे','All':'सभी','＋ Folder':'＋ फ़ोल्डर','Add your first task':'पहला काम जोड़ें','Tap + to begin':'शुरू करने के लिए + दबाएँ','Finish a task to start a streak':'स्ट्रीक के लिए एक काम पूरा करें','Tap + to add a task':'काम जोड़ने के लिए + दबाएँ','Today is clear':'आज कुछ बाकी नहीं','Nothing here':'यहाँ कुछ नहीं','Nothing completed yet':'अभी कुछ पूरा नहीं हुआ','Finished tasks will show up here.':'पूरे किए काम यहाँ दिखेंगे।','All done. Well played.':'सब पूरा! शाबाश।','Clear completed tasks':'पूरे किए काम हटाएँ','LAST 7 DAYS':'पिछले 7 दिन','New task':'नया काम','Edit task':'काम बदलें','Due date':'अंतिम तारीख','Time (optional)':'समय (वैकल्पिक)','Priority':'प्राथमिकता','High':'ऊँची','Medium':'मध्यम','Low':'कम','Folder':'फ़ोल्डर','Repeat (needs a due date)':'दोहराएँ (तारीख ज़रूरी)','Never':'कभी नहीं','Daily':'रोज़','Weekly':'हर हफ़्ते','Monthly':'हर महीने','Reminder':'रिमाइंडर','Off':'बंद','At time':'समय पर','10 min':'10 मिनट','1 hour':'1 घंटा','1 day':'1 दिन','Subtasks':'उप-कार्य','Add':'जोड़ें','Notes':'नोट्स','PDF files':'PDF फ़ाइलें','📎 Attach PDF':'📎 PDF जोड़ें','⏱ Focus on this task':'⏱ इस काम पर फ़ोकस','📅 Add to Google Calendar':'📅 Google Calendar में जोड़ें','Save task':'काम सहेजें','Delete':'हटाएँ','New folder':'नया फ़ोल्डर','Edit folder':'फ़ोल्डर बदलें','Save folder':'फ़ोल्डर सहेजें','Icon':'आइकन','Settings':'सेटिंग्स','Language':'भाषा','Accent colour':'रंग','App updates':'ऐप अपडेट','Check for updates':'अपडेट जाँचें','Download and install update':'अपडेट डाउनलोड करें','Backup':'बैकअप','Share / copy backup':'बैकअप शेयर / कॉपी करें','Restore from backup':'बैकअप से वापस लाएँ','Reminders':'रिमाइंडर','Allow notifications':'नोटिफ़िकेशन की अनुमति दें','App lock':'ऐप लॉक','Set PIN':'PIN लगाएँ','Change PIN':'PIN बदलें','Remove PIN':'PIN हटाएँ','Enter your PIN':'अपना PIN डालें','Record':'रिकॉर्ड','Focus timer':'फ़ोकस टाइमर','Start':'शुरू','Pause':'रोकें','Reset':'रीसेट','Close PDF':'PDF बंद करें','Undo':'वापस करें','Update':'अपडेट','Task deleted':'काम हटाया'};
-var HP=[[/^(\d+) tasks? left$/,function(m,a){return a+' काम बाकी'}],[/^(\d+) of (\d+) completed$/,function(m,a,b){return b+' में से '+a+' पूरे'}],[/^(\d+) day streak$/,function(m,a){return a+' दिन की स्ट्रीक'}],[/^(\d+) done( · (\d+) min focus)?$/,function(m,a,b,c){return a+' पूरे'+(c?' · '+c+' मिनट फ़ोकस':'')}],[/^(Today|Upcoming|All open|Done) (\d+)$/,function(m,a,b){return HI[a]+' '+b}],[/^(\d+) tasks completed in total$/,function(m,a){return 'कुल '+a+' काम पूरे हुए'}]];
+var HI={'Good morning':'सुप्रभात','Good afternoon':'नमस्कार','Good evening':'शुभ संध्या','Folders':'फ़ोल्डर','Show':'दिखाएँ','Today':'आज','Tomorrow':'कल','Overdue':'देर','Upcoming':'आने वाले','All open':'सभी बाकी','Done':'पूरे','All':'सभी','＋ Folder':'＋ फ़ोल्डर','Add your first task':'पहला काम जोड़ें','Tap + to begin':'शुरू करने के लिए + दबाएँ','Finish a task to start a streak':'स्ट्रीक के लिए एक काम पूरा करें','Tap + to add a task':'काम जोड़ने के लिए + दबाएँ','Today is clear':'आज कुछ बाकी नहीं','Nothing here':'यहाँ कुछ नहीं','Nothing completed yet':'अभी कुछ पूरा नहीं हुआ','Finished tasks will show up here.':'पूरे किए काम यहाँ दिखेंगे।','All done. Well played.':'सब पूरा! शाबाश।','Clear completed tasks':'पूरे किए काम हटाएँ','LAST 7 DAYS':'पिछले 7 दिन','New task':'नया काम','Edit task':'काम बदलें','Due date':'अंतिम तारीख','Time (optional)':'समय (वैकल्पिक)','Priority':'प्राथमिकता','High':'ऊँची','Medium':'मध्यम','Low':'कम','Folder':'फ़ोल्डर','Repeat (needs a due date)':'दोहराएँ (तारीख ज़रूरी)','Never':'कभी नहीं','Daily':'रोज़','Weekly':'हर हफ़्ते','Monthly':'हर महीने','Reminder':'रिमाइंडर','Off':'बंद','At time':'समय पर','10 min':'10 मिनट','1 hour':'1 घंटा','1 day':'1 दिन','Subtasks':'उप-कार्य','Add':'जोड़ें','Notes':'नोट्स','PDF files':'PDF फ़ाइलें','📎 Attach PDF':'📎 PDF जोड़ें','⏱ Focus on this task':'⏱ इस काम पर फ़ोकस','📅 Add to Google Calendar':'📅 Google Calendar में जोड़ें','Save task':'काम सहेजें','Delete':'हटाएँ','New folder':'नया फ़ोल्डर','Edit folder':'फ़ोल्डर बदलें','Save folder':'फ़ोल्डर सहेजें','Icon':'आइकन','Settings':'सेटिंग्स','Language':'भाषा','Accent colour':'रंग','App updates':'ऐप अपडेट','Check for updates':'अपडेट जाँचें','Download and install update':'अपडेट डाउनलोड करें','Backup':'बैकअप','Share / copy backup':'बैकअप शेयर / कॉपी करें','Restore from backup':'बैकअप से वापस लाएँ','Reminders':'रिमाइंडर','Allow notifications':'नोटिफ़िकेशन की अनुमति दें','App lock':'ऐप लॉक','Set PIN':'PIN लगाएँ','Change PIN':'PIN बदलें','Remove PIN':'PIN हटाएँ','Enter your PIN':'अपना PIN डालें','Record':'रिकॉर्ड','Focus timer':'फ़ोकस टाइमर','Start':'शुरू','Pause':'रोकें','Reset':'रीसेट','Close PDF':'PDF बंद करें','Undo':'वापस करें','Update':'अपडेट','Task deleted':'काम हटाया','Tasks':'काम','Dashboard':'डैशबोर्ड','Board':'बोर्ड','To Do':'करने हैं','Doing':'चल रहे','Habits':'आदतें','＋ Add':'＋ जोड़ें','Open recycle bin':'रीसायकल बिन खोलें','Recycle bin':'रीसायकल बिन','Restore':'वापस लाएँ','Empty bin':'बिन खाली करें','Empty':'खाली','⭐ Save as template':'⭐ टेम्पलेट सहेजें','✨ Suggest subtasks':'✨ उप-कार्य सुझाएँ','AI planner':'AI प्लानर','Make my plan':'मेरा प्लान बनाएँ','Scan list':'लिस्ट स्कैन करें','Add tasks':'काम जोड़ें','Save habit':'आदत सहेजें','New habit':'नई आदत','Edit habit':'आदत बदलें','Daily reminder (optional)':'रोज़ का रिमाइंडर (वैकल्पिक)','Cloud sync (login)':'क्लाउड सिंक (लॉगिन)','Sign up':'साइन अप','Log in':'लॉग इन','Sync now':'अभी सिंक करें','Log out':'लॉग आउट','Save key':'की सहेजें','Save link':'लिंक सहेजें','Import events':'इवेंट इम्पोर्ट करें','Google Calendar import':'Google Calendar इम्पोर्ट','Scan list from photo':'फ़ोटो से लिस्ट स्कैन','Add to folder':'फ़ोल्डर में जोड़ें','Outstanding day':'शानदार दिन','Good progress':'अच्छी प्रगति','Keep going':'लगे रहिए','Fresh start':'नई शुरुआत','score':'स्कोर','Done today':'आज पूरे','Focus today':'आज का फ़ोकस','Day streak':'दिन की स्ट्रीक','This week':'इस हफ़्ते','tasks done':'काम पूरे','Focus minutes':'फ़ोकस के मिनट','min this week':'मिनट इस हफ़्ते','Habits today':'आज की आदतें','Open tasks by folder':'फ़ोल्डर के हिसाब से बाकी काम','Last 12 weeks':'पिछले 12 हफ़्ते','Coming up':'आने वाले काम','Insights':'अंतर्दृष्टि','No upcoming deadlines.':'कोई आने वाली अंतिम तारीख नहीं।','Other':'अन्य','AI plan':'AI प्लान','Goals':'लक्ष्य','Save goals':'लक्ष्य सहेजें','Tasks to finish each week':'हर हफ़्ते पूरे करने वाले काम','Focus minutes each day':'रोज़ के फ़ोकस मिनट'};
+var HP=[[/^(\d+) tasks? left$/,function(m,a){return a+' काम बाकी'}],[/^(\d+) of (\d+) completed$/,function(m,a,b){return b+' में से '+a+' पूरे'}],[/^(\d+) day streak$/,function(m,a){return a+' दिन की स्ट्रीक'}],[/^(\d+) done( · (\d+) min focus)?$/,function(m,a,b,c){return a+' पूरे'+(c?' · '+c+' मिनट फ़ोकस':'')}],[/^(Today|Upcoming|All open|Done) (\d+)$/,function(m,a,b){return HI[a]+' '+b}],[/^(\d+) tasks completed in total$/,function(m,a){return 'कुल '+a+' काम पूरे हुए'}],[/^(\d+) done today · (\d+) still due$/,function(m,a,b){return a+' आज पूरे · '+b+' अभी बाकी'}],[/^Level (\d+)$/,function(m,a){return 'स्तर '+a}],[/^(\d+) min$/,function(m,a){return a+' मिनट'}],[/^Best current streak: (\d+) days?$/,function(m,a){return 'अभी की सबसे लंबी स्ट्रीक: '+a+' दिन'}]];
 var PH={'Search tasks':'काम खोजें','What needs to be done?':'क्या करना है?','Add a subtask':'उप-कार्य जोड़ें','Folder name':'फ़ोल्डर का नाम','Details, links, ideas':'विवरण, लिंक, विचार','Paste backup text here to restore':'बैकअप टेक्स्ट यहाँ पेस्ट करें','New 4-digit PIN':'नया 4 अंकों का PIN'};
-function trS(s,p){var k=s.trim();if(!k)return s;if(typeof HI[k]==='string')return s.replace(k,HI[k]);for(var i=0;i<HP.length;i++){var m=k.match(HP[i][0]);if(m)return s.replace(k,HP[i][1].apply(null,m))}
+function trS(s,p){var k=s.trim();if(!k)return s;if(typeof HI[k]==='string')return s.replace(k,HI[k]);var em=k.match(/^([^\sA-Za-z0-9]+) (.+)$/);if(em&&typeof HI[em[2]]==='string')return s.replace(k,em[1]+' '+HI[em[2]]);for(var i=0;i<HP.length;i++){var m=k.match(HP[i][0]);if(m)return s.replace(k,HP[i][1].apply(null,m))}
  return p.closest&&p.closest('.meta')?s.replace(/\b(Today|Tomorrow|Overdue)\b/g,function(w){return HI[w]}):s}
-function trNode(n){var p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)||(p.closest&&p.closest('.tt,#rl,.sub,#pl')))return;
+function trNode(n){var p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)||(p.closest&&p.closest('.tt,#rl,.sub,#pl,.uc>span,.kt,.hn b,#bl span,.lg span')))return;
  if(S.lang==='hi'){if(n._h===n.nodeValue)return;var o=n.nodeValue,t=trS(o,p);if(t!==o){n._o=o;n._h=t;n.nodeValue=t}}
  else if(n._o!=null&&n.nodeValue===n._h){n.nodeValue=n._o;n._o=null;n._h=null}}
 function trPh(e){var v=e.getAttribute('placeholder');if(S.lang==='hi'){if(e._po==null&&typeof PH[v]==='string'){e._po=v;e.setAttribute('placeholder',PH[v])}}else if(e._po!=null){e.setAttribute('placeholder',e._po);e._po=null}}
@@ -523,8 +530,8 @@ function stamp(){var first=!S.m,m=S.m=S.m||{},now=first?0:Date.now(),seen={};
  Object.keys(m).forEach(function(k){if(!seen[k]&&!m[k].d)m[k]={u:Date.now(),h:'',d:1}})}
 function buildDoc(){var it={},ix={t:{},f:{},h:{}};S.habits.forEach(function(x){ix.h[x.id]=x});S.tasks.forEach(function(x){ix.t[x.id]=x});S.folders.forEach(function(x){ix.f[x.id]=x});
  Object.keys(S.m).forEach(function(k){var e=S.m[k],o={u:e.u,d:e.d};if(!e.d)o.v=ix[k[0]][k.slice(1)];if(e.d||o.v)it[k]=o});
- return{items:it,days:S.days,log:S.log||[],focus:S.focus||{}}}
-function mergeIn(R){var m=S.m;Object.keys(R.items||{}).forEach(function(k){var r=R.items[k],l=m[k];if(l&&r.u<=l.u)return;var id=k.slice(1),arr={t:'tasks',f:'folders',h:'habits'}[k[0]];
+ return{items:it,days:S.days,log:S.log||[],focus:S.focus||{},goals:S.goals||null}}
+function mergeIn(R){var m=S.m;if(R.goals&&(!S.goals||R.goals.u>(S.goals.u||0)))S.goals=R.goals;Object.keys(R.items||{}).forEach(function(k){var r=R.items[k],l=m[k];if(l&&r.u<=l.u)return;var id=k.slice(1),arr={t:'tasks',f:'folders',h:'habits'}[k[0]];
   S[arr]=S[arr].filter(function(x){return String(x.id)!==id});
   if(r.d)m[k]={u:r.u,h:'',d:1};else{S[arr].push(r.v);m[k]={u:r.u,h:hs(r.v),d:0}}});
  Object.keys(R.days||{}).forEach(function(d){S.days[d]=Math.max(S.days[d]||0,R.days[d])});
@@ -621,10 +628,19 @@ $('#tsv').onclick=function(){var v=$('#ti').value.trim();if(!v){$('#ti').focus()
 var tab='home';
 function setTab(x){tab=x;$('#homev').hidden=x!=='home';$('#dashv').hidden=x!=='dash';Array.prototype.forEach.call($('#tabs').querySelectorAll('button'),function(b){b.classList.toggle('on',b.dataset.tab===x)});if(x==='dash')dashRender();window.scrollTo(0,0)}
 $('#tabs').onclick=function(e){var b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)};
-$('#dashv').onclick=function(e){var b=e.target.closest('[data-q]');if(b)$('#'+b.dataset.q).click()};
+$('#dashv').onclick=function(e){if(e.target.closest('[data-g]')){openGoals();return}var b=e.target.closest('[data-q]');if(b)$('#'+b.dataset.q).click()};
 function dScore(){var t=today(),dn=S.days[t]||0,due=S.tasks.filter(function(x){return !x.done&&x.due&&x.due<=t}).length,hh=S.habits.length,hd=S.habits.filter(function(h){return h.days[t]}).length,fm=(S.focus&&S.focus[t])||0,a=0,w=0;
  if(dn+due>0){a+=dn/(dn+due)*50;w+=50}if(hh){a+=hd/hh*25;w+=25}if(S.focus&&Object.keys(S.focus).length){a+=Math.min(1,fm/60)*25;w+=25}
  return{v:w?Math.round(a/w*100):0,dn:dn,due:due,hh:hh,hd:hd,fm:fm}}
+function dGoals(){var G=S.goals||{},HL=S.lang==='hi',w=new Date(),sm=0,i,now=new Date();w.setDate(w.getDate()-((w.getDay()+6)%7));
+ for(i=0;i<7;i++){var x=new Date(w);x.setDate(w.getDate()+i);if(x<=now)sm+=S.days[iso(x)]||0}
+ var fm=(S.focus&&S.focus[today()])||0,rows='';
+ function bar(l,v,g,u){var p=Math.min(100,Math.round(v/g*100));return '<div class="gr"><div class="gt"><span>'+l+'</span><b>'+v+' / '+g+u+(v>=g?' 🎉':'')+'</b></div><div class="lb" style="background:var(--line)"><i style="width:'+p+'%;background:var(--acc)"></i></div></div>'}
+ if(G.wk)rows+=bar(HL?'इस हफ़्ते के काम':'Tasks this week',sm,G.wk,'');
+ if(G.fo)rows+=bar(HL?'आज का फ़ोकस':'Focus today',fm,G.fo,HL?' मिनट':' min');
+ return '<div class="dc"><h5>'+(HL?'लक्ष्य':'Goals')+'<button class="chipd" data-g="1">'+(rows?(HL?'बदलें':'Edit'):(HL?'तय करें':'Set goals'))+'</button></h5>'+(rows||'<small class="s">'+(HL?'हफ़्ते के कामों और रोज़ के फ़ोकस का लक्ष्य तय करें।':'Set a weekly task goal and a daily focus goal.')+'</small>')+'</div>'}
+function openGoals(){var G=S.goals||{};$('#gw').value=G.wk||'';$('#gf').value=G.fo||'';show('#gsheet')}
+$('#gsave').onclick=function(){S.goals={wk:Math.max(0,Math.min(500,+$('#gw').value||0)),fo:Math.max(0,Math.min(600,+$('#gf').value||0)),u:Date.now()};save();closeSheet();render()};
 function dBars(a){var mx=1;a.forEach(function(z){if(z[1]>mx)mx=z[1]});return '<div class="bars">'+a.map(function(z){return '<div'+(z[2]?' class="td"':'')+'><em>'+z[1]+'</em><i style="height:'+Math.round(z[1]/mx*48)+'px"></i>'+z[0]+'</div>'}).join('')+'</div>'}
 function dTile(e,l,v,c){return '<div class="dc"><h5>'+e+' '+l+'</h5><div class="big"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div></div>'}
 function dashRender(){var t=today(),D=S.days,L=S.log||[],fc=S.focus||{},i,k,x,c,sc=dScore(),fm=0,hc=0;
@@ -637,6 +653,7 @@ function dashRender(){var t=today(),D=S.days,L=S.log||[],fc=S.focus||{},i,k,x,c,
  var msg=sc.v>=80?'Outstanding day':sc.v>=50?'Good progress':sc.v>0?'Keep going':'Fresh start';
  var h='<div class="dhero"><div class="dring"><svg viewBox="0 0 120 120"><circle class="r0" cx="60" cy="60" r="52"/><circle class="r1" cx="60" cy="60" r="52" style="stroke-dasharray:326.7;stroke-dashoffset:'+(326.7*(1-sc.v/100)).toFixed(1)+'"/></svg><div class="dsc"><b>'+sc.v+'</b><small>score</small></div></div><div class="dh2"><h2>'+msg+'</h2><p>'+sc.dn+' done today · '+sc.due+' still due</p><div class="lv"><span>Level '+lv+'</span><span>'+xp+' XP</span></div><div class="lb"><i style="width:'+pr+'%"></i></div></div></div>';
  h+='<div class="dgrid">'+dTile('✅','Done today',sc.dn)+dTile('⏱','Focus today',sc.fm+' min')+dTile('🔥','Day streak',streak())+dTile('⚠️','Overdue',od,od?'var(--hi)':'')+'</div>';
+ h+=dGoals();
  h+='<div class="dc"><h5>This week'+(dl===null?'':'<span class="chipd '+(dl>=0?'up':'dn')+'">'+(dl>=0?'▲ ':'▼ ')+Math.abs(dl)+'%</span>')+'</h5><div class="big">'+wt+' <small class="s">tasks done</small></div>'+dBars(wk)+'</div>';
  if(ft||Object.keys(fc).length)h+='<div class="dc"><h5>Focus minutes</h5><div class="big">'+ft+' <small class="s">min this week</small></div>'+dBars(fk)+'</div>';
  if(S.habits.length){var bs=0;S.habits.forEach(function(q){bs=Math.max(bs,hstreak(q))});h+='<div class="dc"><h5>Habits today<span class="chipd">'+sc.hd+' / '+sc.hh+'</span></h5><div class="lb" style="background:var(--line)"><i style="width:'+Math.round(sc.hd/sc.hh*100)+'%;background:var(--acc)"></i></div><small class="s">Best current streak: '+bs+' day'+(bs===1?'':'s')+'</small></div>'}
@@ -652,10 +669,10 @@ function dashRender(){var t=today(),D=S.days,L=S.log||[],fc=S.focus||{},i,k,x,c,
  h+='<div class="dc"><h5>Coming up</h5>'+(up.length?up.map(function(y){return '<div class="rr uc p'+y.pri+'"><span>'+esc(y.t)+'</span><small style="color:var(--mute)">'+esc(dueLabel(y))+'</small></div>'}).join(''):'<small class="s">No upcoming deadlines.</small>')+'</div>';
  var wd=[0,0,0,0,0,0,0],n56=0,DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],ins=[];
  for(i=0;i<56;i++){x=new Date();x.setDate(x.getDate()-i);c=D[iso(x)]||0;wd[x.getDay()]+=c;n56+=c}
- var mxw=Math.max.apply(null,wd);if(mxw>0)ins.push('Your most productive day is <b>'+DN[wd.indexOf(mxw)]+'</b>.');
- ins.push('You finish about <b>'+(n56/56).toFixed(1)+'</b> tasks a day on average.');
- if(dl!==null)ins.push('This week is <b>'+(dl>=0?'up ':'down ')+Math.abs(dl)+'%</b> compared with last week.');
- if(od)ins.push('<b>'+od+'</b> overdue task'+(od>1?'s':'')+' need your attention.');
+ var mxw=Math.max.apply(null,wd),HL=S.lang==='hi';if(HL)DN=['रविवार','सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार'];if(mxw>0)ins.push(HL?'आप सबसे ज़्यादा काम <b>'+DN[wd.indexOf(mxw)]+'</b> को करते हैं।':'Your most productive day is <b>'+DN[wd.indexOf(mxw)]+'</b>.');
+ ins.push(HL?'आप रोज़ औसतन <b>'+(n56/56).toFixed(1)+'</b> काम पूरे करते हैं।':'You finish about <b>'+(n56/56).toFixed(1)+'</b> tasks a day on average.');
+ if(dl!==null)ins.push(HL?'पिछले हफ़्ते की तुलना में यह हफ़्ता <b>'+Math.abs(dl)+'% '+(dl>=0?'ऊपर':'नीचे')+'</b> है।':'This week is <b>'+(dl>=0?'up ':'down ')+Math.abs(dl)+'%</b> compared with last week.');
+ if(od)ins.push(HL?'<b>'+od+'</b> देर से चल रहे काम आपका ध्यान माँगते हैं।':'<b>'+od+'</b> overdue task'+(od>1?'s':'')+' need your attention.');
  h+='<div class="dc ins"><h5>Insights</h5>'+ins.map(function(s){return '<p>'+s+'</p>'}).join('')+'</div>';
  h+='<div class="qa"><button data-q="ai">✨ AI plan</button><button data-q="scan">📷 Scan list</button><button data-q="rec">📜 Record</button></div>';
  $('#dashv').innerHTML=h}
