@@ -76,6 +76,7 @@ jobs:
 
             @Override
             public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(UpdaterPlugin.class);
               super.onCreate(savedInstanceState);
               SharedPreferences p = getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
               listener = (sp, key) -> {
@@ -130,6 +131,97 @@ jobs:
               android:widgetCategory="home_screen" />
           EOF
           sed -i 's#</application>#    <receiver android:name=".KaryaWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/karya_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
+      - name: In-app updater
+        run: |
+          J=android/app/src/main/java/com/karya/todo
+          cat > $J/UpdaterPlugin.java <<'EOF'
+          package com.karya.todo;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.Settings;
+          import androidx.core.content.FileProvider;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+
+          @CapacitorPlugin(name = "Updater")
+          public class UpdaterPlugin extends Plugin {
+
+            @PluginMethod
+            public void install(final PluginCall call) {
+              final String link = call.getString("url");
+              final Context ctx = getContext();
+              if (link == null || !link.startsWith("https://")) {
+                call.reject("bad url");
+                return;
+              }
+              if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+                Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(s);
+                call.reject("permission");
+                return;
+              }
+              new Thread(new Runnable() {
+                @Override
+                public void run() {
+                  try {
+                    File dir = new File(ctx.getCacheDir(), "updates");
+                    dir.mkdirs();
+                    File out = new File(dir, "karya.apk");
+                    HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(30000);
+                    int code = c.getResponseCode();
+                    if (code != 200) throw new Exception("HTTP " + code);
+                    long total = c.getContentLength();
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fo = new FileOutputStream(out);
+                    byte[] buf = new byte[16384];
+                    long done = 0;
+                    int last = -1;
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                      fo.write(buf, 0, n);
+                      done += n;
+                      if (total > 0) {
+                        int pct = (int) (done * 100 / total);
+                        if (pct != last) {
+                          last = pct;
+                          JSObject o = new JSObject();
+                          o.put("percent", pct);
+                          notifyListeners("progress", o);
+                        }
+                      }
+                    }
+                    fo.close();
+                    in.close();
+                    Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", out);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(uri, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(i);
+                    call.resolve();
+                  } catch (Exception e) {
+                    call.reject(String.valueOf(e.getMessage()));
+                  }
+                }
+              }).start();
+            }
+          }
+          EOF
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Version and icon
         run: |
           N=${{ github.run_number }}
@@ -148,12 +240,24 @@ jobs:
             <path android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M33,56L47,70L76,39"/>
           </vector>
           XML
+          mkdir -p $R/mipmap-anydpi-v26
+          for N in ic_launcher ic_launcher_round; do
+          cat > $R/mipmap-anydpi-v26/$N.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@drawable/ic_launcher_background"/>
+            <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          XML
+          done
       - name: Fixed signing key
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
         run: |
           mkdir -p ~/.android
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > ~/.android/debug.keystore; else echo "No KEYSTORE_B64 secret set"; fi
+          if [ -z "$KS" ]; then echo "::error::KEYSTORE_B64 secret is missing. Without it every build gets a new signature and cannot update the installed app."; exit 1; fi
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -E "Alias|SHA256"
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:

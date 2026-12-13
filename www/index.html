@@ -148,6 +148,7 @@ textarea.in{min-height:84px;resize:vertical}
 .lg span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uc.p3 span{color:var(--hi);font-weight:600}
 .ins p{margin:6px 0;font-size:14px}
+button:active{transform:scale(.97)}.task:active{transform:scale(.99)}.ob p{margin:9px 0;font-size:14px}
 .gr{margin-top:10px}.gt{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}.chipd[data-g]{cursor:pointer}
 .qa{display:flex;gap:8px;margin-top:12px}
 .qa button{flex:1;padding:12px 6px;border-radius:16px;background:var(--surf);box-shadow:var(--sh);font-weight:600;font-size:13px}
@@ -222,6 +223,7 @@ textarea.in{min-height:84px;resize:vertical}
   <div class="seg" id="ac"></div>
   <label>App updates</label>
   <p class="hint" id="us">Check if a newer version is available.</p>
+  <p class="hint">If Android says "conflicts with an existing package", uninstall Karya once and install again (take a backup first). After that, updates install over the old version.</p>
   <button class="btn ghost" id="uchk">Check for updates</button>
   <button class="btn ghost" id="unow" hidden>Download and install update</button>
   <label>Cloud sync (login)</label>
@@ -238,6 +240,7 @@ textarea.in{min-height:84px;resize:vertical}
   <button class="btn ghost" id="bbtn" style="margin-top:0">Open recycle bin</button>
   <label>Backup</label>
   <button class="btn ghost" id="bk" style="margin-top:0">Share / copy backup</button>
+  <button class="btn ghost" id="exb">Export tasks (CSV)</button>
   <textarea class="in" id="rs" placeholder="Paste backup text here to restore" style="margin-top:10px"></textarea>
   <button class="btn ghost" id="rb">Restore from backup</button>
   <p class="hint" id="bs"></p>
@@ -258,6 +261,8 @@ textarea.in{min-height:84px;resize:vertical}
   <button class="btn ghost" id="prem" hidden>Remove PIN</button>
   <button class="btn ghost" id="bio" hidden>Use fingerprint to unlock</button>
   <p class="hint" id="ps">Forgot the PIN? You would have to reinstall, so take a backup first.</p>
+  <label>Troubleshooting</label>
+  <button class="btn ghost" id="erb" style="margin-top:0">Share error report</button>
   <p class="hint" id="ver"></p>
 </div>
 <div class="sheet" id="focsheet" role="dialog" aria-modal="true" aria-labelledby="fth">
@@ -278,6 +283,18 @@ textarea.in{min-height:84px;resize:vertical}
   <p class="hint" id="pvs"></p>
   <div id="pvc"></div>
   <button class="btn ghost" id="pvx">Close PDF</button>
+</div>
+<div class="sheet" id="obsheet" role="dialog" aria-modal="true" aria-labelledby="obh">
+  <h3 id="obh">Welcome to Karya</h3>
+  <p class="hint" style="font-size:14px">Your tasks, habits and goals in one place.</p>
+  <div class="ob">
+    <p>➕ <b>Smart add:</b> type "Gym tomorrow 6pm !high #health daily" and the details fill in.</p>
+    <p>✨ <b>AI planner</b> and 📷 <b>photo scan</b> turn text or a notebook page into tasks. They need a free Gemini key in ⚙ Settings.</p>
+    <p>📊 <b>Dashboard</b> shows your score, streaks and goals.</p>
+    <p>🔔 Add a reminder to a task and allow notifications.</p>
+    <p>☁️ <b>Cloud sync</b> and <b>backup</b> are in ⚙ Settings.</p>
+  </div>
+  <div class="row"><button class="btn" id="obgo">Get started</button></div>
 </div>
 <div class="sheet" id="gsheet" role="dialog" aria-modal="true" aria-labelledby="gh">
   <h3 id="gh">Goals</h3>
@@ -394,7 +411,7 @@ function openSheet(t){edit=t||null;pp=t?t.pri:2;rp=t?(t.rep||''):'';rm=t&&t.rem!
  seg($('#rem'),[['','Off'],['0','At time'],['10','10 min'],['60','1 hour'],['1440','1 day']],rm,function(v){rm=v;askPerm()});
  renderSubs();show('#sheet');setTimeout(function(){if(!t)$('#ti').focus()},300)}
 function show(s){$(s).classList.add('on');$('#scrim').classList.add('on')}
-function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#hsheet').classList.remove('on');$('#bsheet').classList.remove('on');$('#gsheet').classList.remove('on');$('#scrim').classList.remove('on')}
+function closeSheet(){$('#sheet').classList.remove('on');$('#fsheet').classList.remove('on');$('#ssheet').classList.remove('on');$('#focsheet').classList.remove('on');$('#rsheet').classList.remove('on');$('#pvsheet').classList.remove('on');$('#scsheet').classList.remove('on');$('#aisheet').classList.remove('on');$('#hsheet').classList.remove('on');$('#bsheet').classList.remove('on');$('#gsheet').classList.remove('on');$('#obsheet').classList.remove('on');$('#scrim').classList.remove('on')}
 $('#add').onclick=function(){openSheet()};$('#scrim').onclick=closeSheet;
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();if(e.key==='Enter'){if(e.target.id==='ti')$('#save').click();if(e.target.id==='sn')addSub();if(e.target.id==='fn')$('#fsave').click()}});
 $('#save').onclick=function(){var v=$('#ti').value.trim();if(!v){$('#ti').focus();return}
@@ -418,8 +435,8 @@ function sched(){var L=PL('LocalNotifications');if(!L||!isNative())return;var id
  L.getPending().then(function(p){var pn=p.notifications.filter(function(n){return n.id!==2147483001});return pn.length?L.cancel({notifications:pn}):0}).then(function(){
   if(id!==sq)return;var now=Date.now(),list=[];
   S.tasks.forEach(function(t){if(t.done||!t.due||t.rem===''||t.rem==null)return;
-   var at=new Date(t.due+'T'+(t.time||'09:00')).getTime()-t.rem*60000;
-   if(at>now)list.push({id:Math.abs(t.id)%1000000000,title:'⏰ '+t.t,body:(fo(t.fd)?fo(t.fd).n+' · ':'')+dueLabel(t),schedule:{at:new Date(at),allowWhileIdle:true}})});
+   var at=new Date(t.due+'T'+(t.time||'09:00')).getTime()-t.rem*60000;if(t.sn&&t.sn>now)at=t.sn;
+   if(at>now)list.push({id:Math.abs(t.id)%1000000000,actionTypeId:'TASK',extra:{tid:t.id},title:'⏰ '+t.t,body:(fo(t.fd)?fo(t.fd).n+' · ':'')+dueLabel(t),schedule:{at:new Date(at),allowWhileIdle:true}})});
   S.habits.forEach(function(h){if(h.rt){var p=h.rt.split(':');list.push({id:1000000000+Math.abs(h.id)%1000000000,title:h.e+' '+h.n,body:'Habit reminder',schedule:{on:{hour:+p[0],minute:+p[1]},allowWhileIdle:true}})}});
   if(list.length)return L.schedule({notifications:list})}).catch(function(){})}
 function checkUpdate(manual){
@@ -430,7 +447,13 @@ function checkUpdate(manual){
   if(n>BUILD&&a){UP={url:a.browser_download_url};$('#ub').hidden=false;$('#ubt').textContent='New version available (build '+n+')';$('#us').textContent='Build '+n+' is ready. You have build '+BUILD+'.';$('#unow').hidden=false}
   else $('#us').textContent='You have the latest version (build '+BUILD+').'
  }).catch(function(){$('#us').textContent='Could not check. Please check your internet.'})}
-function doUpdate(){if(!UP)return;var B=PL('Browser');if(B)B.open({url:UP.url});else window.open(UP.url,'_blank');toast('When the download finishes, open the file to install.',0)}
+function setUS(t){$('#us').textContent=t;$('#ubt').textContent=t}
+function doUpdate(){if(!UP)return;var U=PL('Updater'),B=PL('Browser');
+ if(U){setUS('Downloading\u2026 0%');if(!UP.l){UP.l=1;U.addListener('progress',function(e){setUS('Downloading\u2026 '+e.percent+'%')})}
+  U.install({url:UP.url}).then(function(){setUS('Opening the installer\u2026');setTimeout(function(){$('#ubt').textContent='New version available'},4000)}).catch(function(e){var m=String(e&&e.message||e);
+   if(m.indexOf('permission')>=0){setUS('Allow "Install unknown apps" for Karya on the screen that opened, then come back and tap Update again.');toast('Allow installing apps from Karya, then tap Update again',0)}
+   else{setUS('In-app download failed. Opening the browser instead.');if(B)B.open({url:UP.url})}});return}
+ if(B)B.open({url:UP.url});else window.open(UP.url,'_blank');toast('When the download finishes, open the file to install.',0)}
 $('#gear').onclick=function(){$('#ver').textContent=isNative()?'Version: build '+BUILD:'Web preview. Updates and notifications work in the installed Android app.';show('#ssheet')};
 $('#uchk').onclick=function(){checkUpdate(true)};$('#unow').onclick=doUpdate;$('#ubn').onclick=doUpdate;
 $('#np').onclick=function(){if(!PL('LocalNotifications')){$('#ns').textContent='Available in the installed Android app.';return}askPerm(true)};
@@ -676,6 +699,24 @@ function dashRender(){var t=today(),D=S.days,L=S.log||[],fc=S.focus||{},i,k,x,c,
  h+='<div class="dc ins"><h5>Insights</h5>'+ins.map(function(s){return '<p>'+s+'</p>'}).join('')+'</div>';
  h+='<div class="qa"><button data-q="ai">✨ AI plan</button><button data-q="scan">📷 Scan list</button><button data-q="rec">📜 Record</button></div>';
  $('#dashv').innerHTML=h}
+var ERR=[];try{ERR=JSON.parse(localStorage.getItem('karya-err')||'[]')}catch(e){}
+function logErr(m){ERR.push({t:new Date().toISOString(),m:String(m).slice(0,200)});ERR=ERR.slice(-8);try{localStorage.setItem('karya-err',JSON.stringify(ERR))}catch(e){}}
+window.addEventListener('error',function(e){logErr((e.message||'error')+' @'+(e.lineno||''))});
+window.addEventListener('unhandledrejection',function(e){logErr('promise: '+(e.reason&&e.reason.message||e.reason))});
+$('#erb').onclick=function(){var P=['LocalNotifications','Preferences','Share','Browser','BiometricAuth','CapacitorHttp'].map(function(n){return n+':'+(PL(n)?'yes':'no')}),
+ j=JSON.stringify({build:BUILD,native:isNative(),ua:navigator.userAgent,plugins:P,tasks:S.tasks.length,cloud:!!cl().at,gemini:!!gkey(),errors:ERR},null,1),Sh=PL('Share');
+ if(Sh&&isNative())Sh.share({title:'Karya error report',text:j}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(j).then(function(){toast('Report copied',0)})};
+$('#exb').onclick=function(){var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'},rows=[['Title','Folder','Due date','Time','Priority','Status','Repeat','Notes','Subtasks']];
+ S.tasks.forEach(function(t){var f=fo(t.fd);rows.push([t.t,f?f.n:'',t.due||'',t.time||'',{3:'High',2:'Medium',1:'Low'}[t.pri],t.done?'Done':(t.st==='doing'?'Doing':'To do'),t.rep||'',t.n||'',(t.sub||[]).map(function(s){return (s.d?'[x] ':'[ ] ')+s.t}).join('; ')])});
+ var csv='\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\n'),Sh=PL('Share');
+ if(Sh&&isNative())Sh.share({title:'Karya tasks',text:csv}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(csv).then(function(){toast('Tasks copied as CSV',0)})};
+$('#obgo').onclick=closeSheet;
+if(!S.onb){S.onb=1;persist();if(S.tasks.length<=3&&!(S.log||[]).length)setTimeout(function(){show('#obsheet')},500)}
+(function(){var L=PL('LocalNotifications');if(!L||!isNative())return;
+ L.registerActionTypes({types:[{id:'TASK',actions:[{id:'done',title:'Done'},{id:'snooze',title:'Snooze 10 min'}]}]}).catch(function(){});
+ L.addListener('localNotificationActionPerformed',function(a){var tid=a.notification&&a.notification.extra&&a.notification.extra.tid,t=S.tasks.filter(function(x){return x.id===tid})[0];if(!t)return;
+  if(a.actionId==='done'){if(!t.done)tgl(t);save();render()}
+  else if(a.actionId==='snooze'){t.sn=Date.now()+600000;save()}})})();
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
