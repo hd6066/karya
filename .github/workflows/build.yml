@@ -227,29 +227,42 @@ jobs:
           N=${{ github.run_number }}
           sed -i "s/versionCode 1/versionCode $N/; s/versionName \"1.0\"/versionName \"1.0.$N\"/" android/app/build.gradle
           R=android/app/src/main/res
-          mkdir -p $R/drawable $R/drawable-v24
+          rm -f $R/mipmap-*/ic_launcher*.png $R/mipmap-*/ic_launcher*.webp
+          cp -r android-res/. $R/
+          mkdir -p $R/drawable $R/mipmap-anydpi-v26
           cat > $R/drawable/ic_launcher_background.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#0E7C86" android:pathData="M0,0h108v108h-108z"/>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:pathData="M0,0h108v108h-108z">
+              <aapt:attr name="android:fillColor">
+                <gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:startColor="#14A3AF" android:endColor="#074A57" android:type="linear" />
+              </aapt:attr>
+            </path>
           </vector>
           XML
-          cat > $R/drawable-v24/ic_launcher_foreground.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M33,56L47,70L76,39"/>
-          </vector>
-          XML
-          mkdir -p $R/mipmap-anydpi-v26
-          for N in ic_launcher ic_launcher_round; do
-          cat > $R/mipmap-anydpi-v26/$N.xml <<'XML'
+          for NAME in ic_launcher ic_launcher_round; do
+          cat > $R/mipmap-anydpi-v26/$NAME.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
             <background android:drawable="@drawable/ic_launcher_background"/>
-            <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+            <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
           </adaptive-icon>
           XML
           done
+          cat > $R/drawable/karya_splash.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+            <item>
+              <shape android:shape="rectangle">
+                <solid android:color="#0B5F6C" />
+              </shape>
+            </item>
+            <item android:width="160dp" android:height="160dp" android:gravity="center">
+              <bitmap android:src="@drawable/karya_logo" />
+            </item>
+          </layer-list>
+          XML
+          sed -i 's#@drawable/splash#@drawable/karya_splash#g' $R/values/styles.xml || true
       - name: Fixed signing key
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
@@ -266,4 +279,6 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ github.run_number }}" "android/app/build/outputs/apk/debug/app-debug.apk#karya.apk" --title "Karya build ${{ github.run_number }}" --notes "Auto build"
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk karya.apk
+          gh release create "v${{ github.run_number }}" karya.apk --title "Karya build ${{ github.run_number }}" --notes "Auto build"
