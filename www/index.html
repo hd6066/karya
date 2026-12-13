@@ -478,11 +478,12 @@ function checkUpdate(manual){
  $('#us').textContent='Checking…';
  fetch('https://api.github.com/repos/'+REPO+'/releases/latest').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
   var n=parseInt(String(j.tag_name||'').replace(/\D/g,''),10),a=(j.assets||[])[0];
-  if(n>BUILD&&a){UP={url:a.browser_download_url};$('#ub').hidden=false;$('#ubt').textContent='New version available (build '+n+')';$('#us').textContent='Build '+n+' is ready. You have build '+BUILD+'.';$('#unow').hidden=false}
+  if(n>BUILD&&a){UP={url:a.browser_download_url,sig:((String(j.body||'').match(/sig:([0-9A-F:]{95})/i)||[])[1]||'').toUpperCase()};$('#ub').hidden=false;$('#ubt').textContent='New version available (build '+n+')';$('#us').textContent='Build '+n+' is ready. You have build '+BUILD+'.';$('#unow').hidden=false}
   else $('#us').textContent='You have the latest version (build '+BUILD+').'
  }).catch(function(){$('#us').textContent='Could not check. Please check your internet.'})}
 function setUS(t){$('#us').textContent=t;$('#ubt').textContent=t}
 function doUpdate(){if(!UP)return;var U=PL('Updater'),B=PL('Browser');
+ if(U&&UP.sig&&!UP.ok){U.signer().then(function(r){if(r.sha256&&String(r.sha256).toUpperCase()!==UP.sig&&!UP.warned){UP.warned=1;setUS('Android will refuse this update because it is signed with a different key. One-time fix: take a backup (Settings), uninstall Karya, then install the new APK. Tap Update again to try anyway.');return}UP.ok=1;doUpdate()}).catch(function(){UP.ok=1;doUpdate()});return}
  if(U){setUS('Downloading\u2026 0%');if(!UP.l){UP.l=1;U.addListener('progress',function(e){setUS('Downloading\u2026 '+e.percent+'%')})}
   U.install({url:UP.url}).then(function(){setUS('Opening the installer\u2026');setTimeout(function(){$('#ubt').textContent='New version available'},4000)}).catch(function(e){var m=String(e&&e.message||e);
    if(m.indexOf('permission')>=0){setUS('Allow "Install unknown apps" for Karya on the screen that opened, then come back and tap Update again.');toast('Allow installing apps from Karya, then tap Update again',0)}
@@ -804,6 +805,7 @@ if(!S.onb){S.onb=1;persist();if(S.tasks.length<=3&&!(S.log||[]).length)setTimeou
  L.addListener('localNotificationActionPerformed',function(a){var tid=a.notification&&a.notification.extra&&a.notification.extra.tid,t=S.tasks.filter(function(x){return x.id===tid})[0];if(!t)return;
   if(a.actionId==='done'){if(!t.done)tgl(t);save();render()}
   else if(a.actionId==='snooze'){t.sn=Date.now()+600000;save()}})})();
+$('#gear').addEventListener('click',function(){var U=PL('Updater');if(U&&isNative())U.signer().then(function(r){$('#ver').textContent+=' · key '+String(r.sha256||'').slice(0,11)}).catch(function(){})});
 var fl=[],dl=[];
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open('karya-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('f')};r.onsuccess=function(){ok(r.result)};r.onerror=no})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=no})})}
