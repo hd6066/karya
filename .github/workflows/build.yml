@@ -454,4 +454,5 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk karya.apk
           FP=$(keytool -printcert -jarfile karya.apk | grep -m1 "SHA256:" | sed 's/.*SHA256: *//')
           echo "Signer SHA256: $FP"
-          gh release create "v${{ github.run_number }}" karya.apk --title "Karya build ${{ github.run_number }}" --notes "Auto build. sig:$FP"
+          MSG=$(git log -1 --pretty=%s | tr -d '"`$\\' | cut -c1-120)
+          gh release create "v${{ github.run_number }}" karya.apk --title "Karya build ${{ github.run_number }}" --notes "$MSG sig:$FP"
