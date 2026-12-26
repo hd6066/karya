@@ -82,6 +82,7 @@ jobs:
               SharedPreferences p = getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
               listener = (sp, key) -> {
                 if ("karya_widget".equals(key)) KaryaWidget.refresh(getApplicationContext());
+                if ("karya_note".equals(key)) KaryaNoteWidget.refresh(getApplicationContext());
               };
               p.registerOnSharedPreferenceChangeListener(listener);
             }
@@ -132,6 +133,117 @@ jobs:
               android:widgetCategory="home_screen" />
           EOF
           sed -i 's#</application>#    <receiver android:name=".KaryaWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/karya_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
+      - name: Note widget
+        run: |
+          J=android/app/src/main/java/com/karya/todo
+          R=android/app/src/main/res
+          mkdir -p $R/layout $R/xml $R/drawable
+          cat > $J/KaryaNoteWidget.java <<'EOF'
+          package com.karya.todo;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.widget.RemoteViews;
+          import org.json.JSONObject;
+
+          public class KaryaNoteWidget extends AppWidgetProvider {
+            @Override
+            public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+              String raw = ctx.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE).getString("karya_note", "");
+              String title = "Karya";
+              String body = "Pin a note in Karya to see it here.";
+              int color = Color.parseColor("#FFF0A0");
+              if (raw != null && raw.length() > 2) {
+                try {
+                  JSONObject o = new JSONObject(raw);
+                  title = o.optString("t", "");
+                  body = o.optString("b", "");
+                  color = Color.parseColor(o.optString("c", "#FFF0A0"));
+                } catch (Exception e) {
+                  // keep the defaults
+                }
+              }
+              Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+              PendingIntent pi = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              for (int id : ids) {
+                RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.karya_note_widget);
+                rv.setTextViewText(R.id.nwtitle, title);
+                rv.setTextViewText(R.id.nwbody, body);
+                rv.setInt(R.id.nwbg, "setColorFilter", color);
+                rv.setOnClickPendingIntent(R.id.nwroot, pi);
+                mgr.updateAppWidget(id, rv);
+              }
+            }
+
+            public static void refresh(Context ctx) {
+              AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+              int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, KaryaNoteWidget.class));
+              if (ids.length > 0) new KaryaNoteWidget().onUpdate(ctx, mgr, ids);
+            }
+          }
+          EOF
+          cat > $R/layout/karya_note_widget.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/nwroot"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent">
+            <ImageView
+                android:id="@+id/nwbg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/note_bg"
+                android:scaleType="fitXY"
+                android:contentDescription="@null" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:padding="14dp">
+              <TextView
+                  android:id="@+id/nwtitle"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:maxLines="2"
+                  android:ellipsize="end"
+                  android:textColor="#1B2A2E"
+                  android:textStyle="bold"
+                  android:textSize="15sp" />
+              <TextView
+                  android:id="@+id/nwbody"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="6dp"
+                  android:maxLines="9"
+                  android:ellipsize="end"
+                  android:textColor="#1B2A2E"
+                  android:textSize="13sp" />
+            </LinearLayout>
+          </FrameLayout>
+          EOF
+          cat > $R/drawable/note_bg.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <solid android:color="#FFFFFF" />
+            <corners android:radius="18dp" />
+          </shape>
+          EOF
+          cat > $R/xml/karya_note_widget_info.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="180dp"
+              android:minHeight="110dp"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/karya_note_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF
+          sed -i 's#</application>#    <receiver android:name=".KaryaNoteWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/karya_note_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
       - name: In-app updater
         run: |
           J=android/app/src/main/java/com/karya/todo
