@@ -78,11 +78,13 @@ jobs:
             public void onCreate(Bundle savedInstanceState) {
               registerPlugin(UpdaterPlugin.class);
               registerPlugin(DriveBackupPlugin.class);
+              registerPlugin(VoicePlugin.class);
               super.onCreate(savedInstanceState);
               SharedPreferences p = getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
               listener = (sp, key) -> {
                 if ("karya_widget".equals(key)) KaryaWidget.refresh(getApplicationContext());
                 if ("karya_note".equals(key)) KaryaNoteWidget.refresh(getApplicationContext());
+                if ("karya_plan".equals(key)) KaryaPlanWidget.refresh(getApplicationContext());
               };
               p.registerOnSharedPreferenceChangeListener(listener);
             }
@@ -244,6 +246,157 @@ jobs:
               android:widgetCategory="home_screen" />
           EOF
           sed -i 's#</application>#    <receiver android:name=".KaryaNoteWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/karya_note_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
+      - name: Plan widget
+        run: |
+          J=android/app/src/main/java/com/karya/todo
+          R=android/app/src/main/res
+          mkdir -p $R/layout $R/xml $R/drawable
+          cat > $J/KaryaPlanWidget.java <<'EOF'
+          package com.karya.todo;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.widget.RemoteViews;
+          import org.json.JSONObject;
+
+          public class KaryaPlanWidget extends AppWidgetProvider {
+            @Override
+            public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+              String raw = ctx.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE).getString("karya_plan", "");
+              String date = "Karya";
+              String stats = "";
+              String list = "Open Karya to see your plan";
+              if (raw != null && raw.length() > 2) {
+                try {
+                  JSONObject o = new JSONObject(raw);
+                  date = o.optString("d", "Karya");
+                  stats = o.optString("s", "");
+                  list = o.optString("l", "");
+                } catch (Exception e) {
+                  // keep the defaults
+                }
+              }
+              Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+              PendingIntent pi = PendingIntent.getActivity(ctx, 2, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              for (int id : ids) {
+                RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.karya_plan_widget);
+                rv.setTextViewText(R.id.pwdate, date);
+                rv.setTextViewText(R.id.pwstats, stats);
+                rv.setTextViewText(R.id.pwlist, list);
+                rv.setOnClickPendingIntent(R.id.pwroot, pi);
+                mgr.updateAppWidget(id, rv);
+              }
+            }
+
+            public static void refresh(Context ctx) {
+              AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+              int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, KaryaPlanWidget.class));
+              if (ids.length > 0) new KaryaPlanWidget().onUpdate(ctx, mgr, ids);
+            }
+          }
+          EOF
+          cat > $R/layout/karya_plan_widget.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/pwroot"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="14dp"
+              android:background="@drawable/widget_bg">
+            <TextView
+                android:id="@+id/pwdate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:textSize="16sp" />
+            <TextView
+                android:id="@+id/pwstats"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#CFEFF2"
+                android:textSize="12sp" />
+            <TextView
+                android:id="@+id/pwlist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:maxLines="8"
+                android:ellipsize="end"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+          </LinearLayout>
+          EOF
+          cat > $R/xml/karya_plan_widget_info.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="140dp"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/karya_plan_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF
+          sed -i 's#</application>#    <receiver android:name=".KaryaPlanWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/karya_plan_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
+      - name: Voice plugin
+        run: |
+          J=android/app/src/main/java/com/karya/todo
+          cat > $J/VoicePlugin.java <<'EOF'
+          package com.karya.todo;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.speech.RecognizerIntent;
+          import androidx.activity.result.ActivityResult;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.ActivityCallback;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.util.ArrayList;
+
+          @CapacitorPlugin(name = "Voice")
+          public class VoicePlugin extends Plugin {
+
+            @PluginMethod
+            public void listen(PluginCall call) {
+              Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+              i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+              i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, call.getString("lang", "en-IN"));
+              i.putExtra(RecognizerIntent.EXTRA_PROMPT, call.getString("prompt", "Speak now"));
+              try {
+                startActivityForResult(call, i, "listenDone");
+              } catch (Exception e) {
+                call.reject("unavailable");
+              }
+            }
+
+            @ActivityCallback
+            private void listenDone(PluginCall call, ActivityResult result) {
+              if (call == null) return;
+              if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                call.reject("cancelled");
+                return;
+              }
+              ArrayList<String> r = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+              if (r == null || r.isEmpty()) {
+                call.reject("cancelled");
+                return;
+              }
+              JSObject o = new JSObject();
+              o.put("text", r.get(0));
+              call.resolve(o);
+            }
+          }
+          EOF
+          sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - name: In-app updater
         run: |
           J=android/app/src/main/java/com/karya/todo
